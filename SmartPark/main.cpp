@@ -1,12 +1,11 @@
 
 #include <iostream>
 
-#include "Ticketverwaltung/Ticket.h"
-#include "Ticketverwaltung/TicketVerwaltung.h"
-#include "Ticketverwaltung/TicketAutomat.h"
-#include "Ticketverwaltung/QRScanner.h"
-#include "Ticketverwaltung/RoutenPlanung.h"
-
+#include "Ticket.h"
+#include "TicketVerwaltung.h"
+#include "TicketAutomat.h"
+#include "QRScanner.h"
+#include "RoutenPlanung.h"
 int main() {
     std::cout << "SmartPark system started." << std::endl;
 
