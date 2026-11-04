@@ -1,4 +1,3 @@
-
 #ifndef QRSCANNER_H
 #define QRSCANNER_H
 
@@ -23,10 +22,6 @@ public:
     void QRCodeScan();
     void bestaetigung();
     void LEDLeuchtet(LEDFarbe farbe);
-
-    void setParkhausVerwaltung(ParkhausVerwaltung* parkhaus_verwaltung);
-
-    void setPraesenzSensor(PraesenzSensor* praesenz_sensor);
 };
 
 #endif // QRSCANNER_H
