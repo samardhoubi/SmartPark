@@ -22,4 +22,37 @@ add_executable(SmartPark
 
     RoutenPlanung.h
     RoutenPlanung.cpp
+
+    sensor.h
+    sensor.cpp
+
+    naeherungssensor.h
+    naeherungssensor.cpp
+
+    praesenzsensor.h
+    praesenzsensor.cpp
+
+    schranke.h
+    schranke.cpp
+
+    parkhaus.h
+    parkhaus.cpp
+
+    parkhausverwaltung.h
+    parkhausverwaltung.cpp
+
+    parkplatz.h
+    parkplatz.cpp
+
+    parkplatzverwaltung.h
+    parkplatzverwaltung.cpp
+
+    hub.h
+    hub.cpp
+
+    bericht.h
+    bericht.cpp
+
+    berichtverwaltung.h
+    berichtverwaltung.cpp
 )
