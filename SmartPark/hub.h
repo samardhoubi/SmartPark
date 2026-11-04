@@ -10,7 +10,7 @@ private:
     ParkhausVerwaltung* parkhausVerwaltung;
 
 public:
-    HUB()
+    HUB();
     void aktualisieren();
 };
 
