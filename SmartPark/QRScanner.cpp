@@ -1,11 +1,11 @@
 #include "QRScanner.h"
+
 #include <iostream>
 
 QRScanner::QRScanner()
     : status_(true),
-    parkhaus_verwaltung_(nullptr),
-    praesenz_sensor_(nullptr)
-{
+      parkhaus_verwaltung_(nullptr),
+      praesenz_sensor_(nullptr) {
 }
 
 void QRScanner::QRCodeScan() {
@@ -38,14 +38,4 @@ void QRScanner::LEDLeuchtet(LEDFarbe farbe) {
         std::cout << "LED: Yellow" << std::endl;
         break;
     }
-}
-
-void QRScanner::setParkhausVerwaltung(
-    ParkhausVerwaltung* parkhaus_verwaltung) {
-    parkhaus_verwaltung_ = parkhaus_verwaltung;
-}
-
-void QRScanner::setPraesenzSensor(
-    PraesenzSensor* praesenz_sensor) {
-    praesenz_sensor_ = praesenz_sensor;
 }
