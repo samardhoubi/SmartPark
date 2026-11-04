@@ -41,8 +41,6 @@ add_executable(SmartPark
     parkhausverwaltung.h
     parkhausverwaltung.cpp
 
-    parkplatz.h
-    parkplatz.cpp
 
     parkplatzverwaltung.h
     parkplatzverwaltung.cpp
