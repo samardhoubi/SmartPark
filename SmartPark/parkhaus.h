@@ -2,7 +2,7 @@
 #define PARKHAUS_H
 #include <vector>
 #include <string>
-class BezahltAutomat;
+class Bezahlautomat;
 class Schranke;
 class Sensor;
 class Parkhaus
@@ -11,9 +11,9 @@ private:
     std::string name;
     int ebenenAnzahl;
     std::string adresse;
-    BezahltAutomat* bezahltAutomat;
+    Bezahlautomat* bezahltAutomat;
     Schranke* Schranke;
-    std::vector<Sensor*>sendor;
+    std::vector<Sensor*>sensor;
 public:
     Parkhaus();
     void zustandsuebersicht() const;
