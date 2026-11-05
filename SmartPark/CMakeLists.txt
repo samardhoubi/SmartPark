@@ -53,4 +53,7 @@ add_executable(SmartPark
 
     berichtverwaltung.h
     berichtverwaltung.cpp
+
+    zahlung.h
+    zahlung.cpp
 )
