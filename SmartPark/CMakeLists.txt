@@ -56,4 +56,10 @@ add_executable(SmartPark
 
     zahlung.h
     zahlung.cpp
+
+    zahlungsverwaltung.h
+    zahlungsverwaltung.cpp
+
+    bezahlautomat.h
+    bezahlautomat.cpp
 )
