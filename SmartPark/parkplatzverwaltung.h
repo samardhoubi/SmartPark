@@ -4,6 +4,7 @@
 class ParkplatzVerwaltung
 {
 public:
+    ParkplatzVerwaltung();
     void stellplatzZuweisen();
     void stellplatzStatusZeigen();
     void stellplatzFreigeben();

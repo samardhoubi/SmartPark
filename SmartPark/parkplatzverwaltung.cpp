@@ -1,6 +1,9 @@
 #include "ParkplatzVerwaltung.h"
 #include <iostream>
 
+ParkplatzVerwaltung::ParkplatzVerwaltung()
+{
+}
 void ParkplatzVerwaltung::stellplatzZuweisen()
 {
     std::cout << "Ein Stellplatz wurde zugewiesen.\n";

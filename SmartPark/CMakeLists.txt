@@ -1,3 +1,4 @@
+
 cmake_minimum_required(VERSION 3.16)
 
 project(SmartPark LANGUAGES CXX)
@@ -5,9 +6,9 @@ project(SmartPark LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+
 add_executable(SmartPark
     main.cpp
-
     Ticket.h
     Ticket.cpp
 
@@ -41,7 +42,6 @@ add_executable(SmartPark
     parkhausverwaltung.h
     parkhausverwaltung.cpp
 
-
     parkplatzverwaltung.h
     parkplatzverwaltung.cpp
 
@@ -62,4 +62,14 @@ add_executable(SmartPark
 
     bezahlautomat.h
     bezahlautomat.cpp
+
+)
+add_executable(SmartParkTests
+    test_mainPark.cpp
+
+    hub.cpp
+    parkhausverwaltung.cpp
+    parkplatzverwaltung.cpp
+    bericht.cpp
+    berichtverwaltung.cpp
 )
