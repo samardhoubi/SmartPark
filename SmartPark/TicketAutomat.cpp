@@ -11,7 +11,6 @@ TicketAutomat::TicketAutomat(ParkhausVerwaltung* parkhaus)
     schranken_{nullptr, nullptr},
     tickets_{}
 {
-    // Register this ticket machine in ParkhausVerwaltung.
     if (parkhaus_verwaltung_ != nullptr) {
         parkhaus_verwaltung_->ticketAutomat.push_back(this);
     }
