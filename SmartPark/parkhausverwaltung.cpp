@@ -2,9 +2,16 @@
 #include <iostream>
 
 ParkhausVerwaltung::ParkhausVerwaltung()
+    : anzahlFreiePlaetze(0),
+    berichtVerwaltung(nullptr),
+    hUB(nullptr),
+    ticketAutomat{},
+    ticketVerwaltung(nullptr),
+    qRScanner{}
 {
-    anzahlFreiePlaetze = 0;
 }
+
+
 bool ParkhausVerwaltung::hasFreeSpot() const
 {
     return anzahlFreiePlaetze > 0;

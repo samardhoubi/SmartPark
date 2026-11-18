@@ -8,8 +8,11 @@
 class ParkhausVerwaltung;
 class Schranke;
 class Ticket;
+class TicketVerwaltung;
 
 class TicketAutomat {
+    friend class TicketVerwaltung;
+
 private:
     std::string standort_;
     bool status_;
@@ -19,7 +22,7 @@ private:
     std::vector<Ticket*> tickets_;
 
 public:
-    TicketAutomat();
+    TicketAutomat(ParkhausVerwaltung* parkhaus);
 
     void ticketAusgabe();
     void ticketDrucken();

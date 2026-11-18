@@ -24,4 +24,4 @@ public:
     void LEDLeuchtet(LEDFarbe farbe);
 };
 
-#endif // QRSCANNER_H
+#endif

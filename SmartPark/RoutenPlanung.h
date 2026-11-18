@@ -1,4 +1,3 @@
-
 #ifndef ROUTENPLANUNG_H
 #define ROUTENPLANUNG_H
 
@@ -12,7 +11,7 @@ private:
     Ticket* ticket_;
 
 public:
-    RoutenPlanung();
+    RoutenPlanung(Ticket* ticket);
 
     void routeBerechnen();
     void routeAnzeigen();

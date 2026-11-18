@@ -1,6 +1,6 @@
 #ifndef PARKHAUSVERWALTUNG_H
 #define PARKHAUSVERWALTUNG_H
-#include <Vector>
+#include <vector>
 class BerichtVerwaltung;
 class HUB;
 class TicketAutomat;
@@ -8,6 +8,8 @@ class TicketVerwaltung;
 class QRScanner;
 class ParkhausVerwaltung
 {
+    friend class TicketAutomat;
+    friend class TicketVerwaltung;
 private:
     int anzahlFreiePlaetze;
     BerichtVerwaltung* berichtVerwaltung;
