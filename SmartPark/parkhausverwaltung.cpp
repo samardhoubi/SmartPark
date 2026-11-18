@@ -11,7 +11,6 @@ ParkhausVerwaltung::ParkhausVerwaltung()
 {
 }
 
-
 bool ParkhausVerwaltung::hasFreeSpot() const
 {
     return anzahlFreiePlaetze > 0;
