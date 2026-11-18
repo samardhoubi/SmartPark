@@ -1,6 +1,10 @@
 #include "parkhausverwaltung.h"
 #include <iostream>
 
+ParkhausVerwaltung::ParkhausVerwaltung()
+{
+    anzahlFreiePlaetze = 0;
+}
 bool ParkhausVerwaltung::hasFreeSpot() const
 {
     return anzahlFreiePlaetze > 0;
