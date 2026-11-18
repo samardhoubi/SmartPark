@@ -4,14 +4,12 @@
 #include <string>
 #include <chrono>
 
-// Forward declarations
 class TicketVerwaltung;
 class TicketAutomat;
 
 class Ticket {
 private:
-    // Allow TicketVerwaltung and TicketAutomat
-    // to access the private ticket attributes.
+
     friend class TicketVerwaltung;
     friend class TicketAutomat;
 
