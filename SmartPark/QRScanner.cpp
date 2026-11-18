@@ -45,8 +45,7 @@ void QRScanner::bestaetigung()
         return;
     }
 
-    // TODO: Compare the assigned parking space with the
-    // actual occupied parking space.
+    // TODO: Compare the assigned parking space with the actual occupied parking space.
 
     std::cout << "Die Stellplatzbestaetigung ist noch nicht "
                  "implementiert."
