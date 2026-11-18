@@ -17,7 +17,7 @@ TicketVerwaltung::TicketVerwaltung(ParkhausVerwaltung* parkhaus)
     tickets_{},
     parkhaus_verwaltung_(parkhaus)
 {
-    // Register this TicketVerwaltung in ParkhausVerwaltung.
+
     if (parkhaus_verwaltung_ != nullptr) {
         parkhaus_verwaltung_->ticketVerwaltung = this;
     }
@@ -27,22 +27,19 @@ void TicketVerwaltung::TicketErstellen()
 {
     Ticket* ticket = new Ticket();
 
-    // Generate a QR code.
     ticket->qrcode_ = "QR-" + std::to_string(
                           std::chrono::system_clock::now()
                               .time_since_epoch().count()
                           );
 
-    // Set the ticket status.
+ 
     ticket->status_ = "gueltig";
 
     // TODO: Get the assigned parking space from ParkplatzVerwaltung.
     ticket->zugewiesener_stell_platz_ = ziel_punkt_;
 
-    // Store the ticket in TicketVerwaltung.
     tickets_.push_back(ticket);
 
-    // Share the same ticket pointer with connected ticket machines.
     if (parkhaus_verwaltung_ != nullptr) {
         for (TicketAutomat* automat :
              parkhaus_verwaltung_->ticketAutomat) {
