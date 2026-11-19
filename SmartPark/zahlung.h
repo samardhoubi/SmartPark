@@ -14,10 +14,10 @@ private:
     ZahlungsVerwaltung* zahlungs_verwaltung_;
 
 public:
-    Zahlung();
+    Zahlung(double betrag, const std::string& zahlungsmethode);
 
     bool zahlungspruefung();
     void zahlungsbestaetigung();
 };
 
-#endif 
+#endif // ZAHLUNG_H

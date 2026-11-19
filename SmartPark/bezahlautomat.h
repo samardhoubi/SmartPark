@@ -16,10 +16,10 @@ private:
     Schranke* schranke_;
 
 public:
-    Bezahlautomat();
+    Bezahlautomat(ZahlungsVerwaltung* zahlungs_verwaltung, Schranke* schranke);
 
     void kartenzahlungNFCVerarbeiten();
-    void zahlungsbestaetigungSchicken(Zahlung* zahlung);
+    bool zahlungsbestaetigungSchicken(Zahlung* zahlung);
     void ausfahrtFreigeben();
 };
 

@@ -8,6 +8,8 @@ class Bezahlautomat;
 class ParkhausVerwaltung;
 
 class ZahlungsVerwaltung {
+    friend class Bezahlautomat;
+
 private:
     std::vector<Zahlung*> zahlungen_;
     Bezahlautomat* bezahlautomat_;
