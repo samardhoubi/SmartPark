@@ -1,9 +1,11 @@
 #include "parkhausverwaltung.h"
 #include "parkplatzverwaltung.h"
 #include "hub.h"
+#include "Ticket.h"
 #include "TicketAutomat.h"
 #include "TicketVerwaltung.h"
 #include "QRScanner.h"
+#include "praesenzsensor.h"
 #include "schranke.h"
 #include "zahlung.h"
 #include "zahlungsverwaltung.h"
@@ -38,12 +40,13 @@ int main()
     HUB hub;
     hub.aktualisieren();
 
-    TicketVerwaltung ticketVerwaltung(&parkhausVerwaltung);
-    TicketAutomat ticketAutomat(&parkhausVerwaltung);
-    QRScanner qrScanner;
-
     Schranke einfahrtSchranke;
     Schranke ausfahrtSchranke;
+    PraesenzSensor praesenzSensor;
+
+    TicketVerwaltung ticketVerwaltung(parkhausVerwaltung);
+    TicketAutomat ticketAutomat(parkhausVerwaltung, einfahrtSchranke, ausfahrtSchranke);
+    QRScanner qrScanner(parkhausVerwaltung, praesenzSensor);
 
     ZahlungsVerwaltung zahlungsVerwaltung;
     Bezahlautomat bezahlautomat(&zahlungsVerwaltung, &ausfahrtSchranke);
@@ -58,11 +61,10 @@ int main()
         return 0;
     }
 
-    ticketVerwaltung.TicketErstellen();
-    ticketAutomat.ticketAusgabe();
-    ticketAutomat.ticketDrucken();
-
-    parkplatzVerwaltung.stellplatzZuweisen();
+    const int stellplatz = parkplatzVerwaltung.stellplatzZuweisen();
+    ticketVerwaltung.setZielPunkt(std::to_string(stellplatz));
+    const Ticket& ticket = ticketVerwaltung.TicketErstellen();
+    ticketAutomat.ticketAusgabe(ticket);
     parkhausVerwaltung.decreaseAnzahl();
 
     einfahrtSchranke.oeffnen();
@@ -76,8 +78,10 @@ int main()
     abschnitt("Parken");
 
     std::cout << "Fahrzeug faehrt zum Stellplatz und parkt." << std::endl;
-    qrScanner.LEDLeuchtet(LEDFarbe::Gruen);
-    ticketVerwaltung.TicketStatusPrufen();
+    qrScanner.belegungEmpfangen(ticket.getZugewiesenerStellplatz());
+    qrScanner.QRCodeScan(ticket);
+    qrScanner.bestaetigung();
+    ticketVerwaltung.TicketStatusPrufen(ticket.getQrCode());
 
     // ---- Ausfahrt: Fehlerfall, Zahlung wird abgelehnt ----
     abschnitt("Ausfahrt - Fehlerfall: Zahlung ohne Zahlungsmethode");
@@ -94,6 +98,7 @@ int main()
     bezahlautomat.kartenzahlungNFCVerarbeiten();
 
     if (bezahlautomat.zahlungsbestaetigungSchicken(&zahlung)) {
+        ticketVerwaltung.ticketEntwerten(ticket.getQrCode());
         parkplatzVerwaltung.stellplatzFreigeben();
         parkhausVerwaltung.increaseAnzahl();
 

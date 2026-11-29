@@ -1,0 +1,83 @@
+#ifndef PARKHAUSFENSTER_H
+#define PARKHAUSFENSTER_H
+
+#include "QRScanner.h"
+#include "TicketAutomat.h"
+#include "TicketVerwaltung.h"
+#include "parkhausverwaltung.h"
+#include "parkplatzverwaltung.h"
+#include "praesenzsensor.h"
+#include "schranke.h"
+
+#include <QMainWindow>
+
+#include <deque>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+class GrundrissWidget;
+class QComboBox;
+class QLabel;
+class QPlainTextEdit;
+class QPushButton;
+class QSpinBox;
+
+// Hauptfenster: Einfahrt (Ticketautomat), Grundriss mit Route und QR-Scanner am Stellplatz.
+// Die Fachklassen werden hier nur benutzt, die Logik bleibt in den Fachklassen.
+class ParkhausFenster : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    ParkhausFenster();
+    ~ParkhausFenster() override;
+
+private slots:
+    void ticketZiehen();
+    void fahrzeugParkt();
+    void qrCodeScannen();
+    void ticketAuswaehlen(int index);
+    void ebeneAnzeigen(int ebene);
+
+private:
+    // Fachklassen (Reihenfolge wichtig: Referenzen muessen vorher existieren)
+    ParkhausVerwaltung parkhaus_verwaltung_;
+    ParkplatzVerwaltung parkplatz_verwaltung_;
+    Schranke einfahrt_schranke_;
+    Schranke ausfahrt_schranke_;
+    TicketVerwaltung ticket_verwaltung_;
+    TicketAutomat ticket_automat_;
+    std::deque<PraesenzSensor> sensoren_;                    // ein Sensor pro Stellplatz (deque: Referenzen bleiben gueltig)
+    std::vector<std::unique_ptr<QRScanner>> qr_scanner_;     // ein Scanner pro Stellplatz
+    std::vector<const Ticket*> tickets_;                     // ausgegebene Tickets
+    std::map<std::string, int> fahrzeug_position_;           // QR-Code -> Stellplatz
+
+    // Oberflaeche
+    QPushButton* ticket_button_;
+    QLabel* frei_anzeige_;
+    QLabel* ticket_anzeige_;
+    GrundrissWidget* grundriss_;
+    std::vector<QPushButton*> ebenen_buttons_;
+    QComboBox* ticket_auswahl_;
+    QSpinBox* stellplatz_auswahl_;
+    QPushButton* parken_button_;
+    QPushButton* scannen_button_;
+    QLabel* led_anzeige_;
+    QLabel* scanner_meldung_;
+    QPlainTextEdit* protokoll_;
+
+    QWidget* einfahrtBereichErstellen();
+    QWidget* grundrissBereichErstellen();
+    QWidget* scannerBereichErstellen();
+    QWidget* protokollBereichErstellen();
+
+    const Ticket& ausgewaehltesTicket() const;
+    void routeAnzeigen(const Ticket& ticket);
+    void ledAnzeigen(LEDFarbe farbe);
+    void freieStellplaetzeAnzeigen();
+    void fahrzeugEntfernen(int stellplatz);
+};
+
+#endif // PARKHAUSFENSTER_H
