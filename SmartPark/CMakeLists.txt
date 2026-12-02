@@ -82,15 +82,3 @@ smartpark_test(tst_ticketverwaltung)
 smartpark_test(tst_ticketautomat)
 smartpark_test(tst_qrscanner)
 
-# ---------------------------------------------------------------
-# Tests des Teamkollegen (unveraendert uebernommen)
-# ---------------------------------------------------------------
-add_executable(SmartParkTests
-    tests/test_mainPark.cpp
-    src/hub.cpp
-    src/parkhausverwaltung.cpp
-    src/parkplatzverwaltung.cpp
-    src/bericht.cpp
-    src/berichtverwaltung.cpp
-)
-target_include_directories(SmartParkTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)

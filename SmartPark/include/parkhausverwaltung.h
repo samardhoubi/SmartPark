@@ -19,6 +19,7 @@ private:
     std::vector<QRScanner*>qRScanner;
 public:
     ParkhausVerwaltung();
+    ~ParkhausVerwaltung();
     bool hasFreeSpot() const;
     void warnMeldungen() const;
     void increaseAnzahl();

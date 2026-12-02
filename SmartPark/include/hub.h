@@ -10,7 +10,7 @@ private:
     ParkhausVerwaltung* parkhausVerwaltung;
 
 public:
-    HUB();
+    HUB(ParkhausVerwaltung* verwaltung = nullptr);
     void aktualisieren();
 };
 

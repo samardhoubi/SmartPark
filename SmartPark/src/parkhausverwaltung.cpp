@@ -1,10 +1,12 @@
 #include "parkhausverwaltung.h"
+#include "hub.h"
 #include <iostream>
 
 ParkhausVerwaltung::ParkhausVerwaltung()
+
     : anzahlFreiePlaetze(0),
     berichtVerwaltung(nullptr),
-    hUB(nullptr),
+    hUB(new HUB(this)),
     ticketAutomat{},
     ticketVerwaltung(nullptr),
     qRScanner{}
@@ -27,6 +29,7 @@ void ParkhausVerwaltung::warnMeldungen() const
 void ParkhausVerwaltung::increaseAnzahl()
 {
     ++anzahlFreiePlaetze;
+    hUB->aktualisieren();
 }
 
 void ParkhausVerwaltung::decreaseAnzahl()
@@ -34,6 +37,7 @@ void ParkhausVerwaltung::decreaseAnzahl()
     if (anzahlFreiePlaetze > 0)
     {
         --anzahlFreiePlaetze;
+        hUB->aktualisieren();
     }
 }
 
@@ -41,4 +45,8 @@ void ParkhausVerwaltung::updateState() const
 {
     std::cout << "Freie Parkplaetze: "
               << anzahlFreiePlaetze << '\n';
+}
+ParkhausVerwaltung::~ParkhausVerwaltung()
+{
+    delete hUB;
 }

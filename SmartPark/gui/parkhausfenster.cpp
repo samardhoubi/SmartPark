@@ -2,7 +2,7 @@
 #include "grundrisswidget.h"
 #include "RoutenPlanung.h"
 #include "Ticket.h"
-
+#include <QInputDialog>
 #include <QComboBox>
 #include <QFontDatabase>
 #include <QGroupBox>
@@ -13,11 +13,18 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
-
+#include <QFile>
+#include <QTextStream>
 #include <algorithm>
 #include <functional>
 #include <stdexcept>
-
+#include <QDate>
+#include <QLineEdit>
+#include <QFile>
+#include <QTextStream>
+#include <QMessageBox>
+#include <QDir>
+#include <QDebug>
 namespace {
 
 // Leitet qInfo()/qWarning() der Fachklassen zusaetzlich in das Protokollfenster um.
@@ -49,6 +56,7 @@ ParkhausFenster::ParkhausFenster()
     : QMainWindow(),
     parkhaus_verwaltung_(),
     parkplatz_verwaltung_(),
+    bericht_verwaltung_(),
     einfahrt_schranke_(),
     ausfahrt_schranke_(),
     ticket_verwaltung_(parkhaus_verwaltung_),
@@ -64,6 +72,10 @@ ParkhausFenster::ParkhausFenster()
     led_anzeige_(new QLabel()),
     scanner_meldung_(new QLabel("Warte auf Fahrzeug.")),
     protokoll_(new QPlainTextEdit())
+    , bericht_erstellen_button_(new QPushButton("Bericht erstellen"))
+    , bericht_speichern_button_(new QPushButton("Berichte speichern"))
+    , bericht_anzeigen_button_(new QPushButton("Berichte anzeigen"))
+    , bericht_ausgabe_(new QPlainTextEdit())
 {
     const int anzahl = RoutenPlanung::getAnzahlStellplaetze();
     for (int stellplatz = 1; stellplatz <= anzahl; ++stellplatz) {
@@ -81,6 +93,7 @@ ParkhausFenster::ParkhausFenster()
     auto* layout = new QVBoxLayout(zentral);
     layout->addLayout(oben, 1);
     layout->addWidget(protokollBereichErstellen());
+    layout->addWidget(berichtBereichErstellen());
     setCentralWidget(zentral);
     setWindowTitle("SmartPark - Einfahrt und Parken");
 
@@ -183,7 +196,29 @@ QWidget* ParkhausFenster::protokollBereichErstellen()
     layout->addWidget(protokoll_);
     return gruppe;
 }
+QWidget* ParkhausFenster::berichtBereichErstellen()
+{
+    auto* gruppe = new QGroupBox("Berichtverwaltung");
+    auto* layout = new QVBoxLayout(gruppe);
 
+    bericht_ausgabe_->setReadOnly(true);
+
+    layout->addWidget(bericht_erstellen_button_);
+    layout->addWidget(bericht_speichern_button_);
+    layout->addWidget(bericht_anzeigen_button_);
+    layout->addWidget(bericht_ausgabe_);
+
+    connect(bericht_erstellen_button_, &QPushButton::clicked,
+            this, &ParkhausFenster::berichtErstellen);
+
+    connect(bericht_speichern_button_, &QPushButton::clicked,
+            this, &ParkhausFenster::berichtSpeichern);
+
+    connect(bericht_anzeigen_button_, &QPushButton::clicked,
+            this, &ParkhausFenster::berichtAnzeigen);
+
+    return gruppe;
+}
 // ---------------------------------------------------------------
 // Ablauf: UC #2 Ticket anfragen, UC #6 QR-Code scannen, UC #7 Stellplatz bestaetigen
 // ---------------------------------------------------------------
@@ -323,4 +358,68 @@ void ParkhausFenster::freieStellplaetzeAnzeigen()
 void ParkhausFenster::fahrzeugEntfernen(int stellplatz)
 {
     grundriss_->belegungSetzen(stellplatz, false);
+}
+void ParkhausFenster::berichtErstellen()
+{
+    bool ok;
+
+    QString datum = QInputDialog::getText(
+        this, "Bericht erstellen", "Datum:", QLineEdit::Normal,
+        QDate::currentDate().toString("dd.MM.yyyy"), &ok);
+
+    if (!ok) return;
+
+    QString fehlerTyp = QInputDialog::getText(
+        this, "Bericht erstellen", "Fehlertyp:", QLineEdit::Normal,
+        "", &ok);
+
+    if (!ok || fehlerTyp.isEmpty()) return;
+
+    QString beschreibung = QInputDialog::getMultiLineText(
+        this, "Bericht erstellen", "Beschreibung:", "", &ok);
+
+    if (!ok || beschreibung.isEmpty()) return;
+
+    bericht_verwaltung_.BerichtErstellen(
+        datum.toStdString(),
+        fehlerTyp.toStdString(),
+        beschreibung.toStdString()
+        );
+
+    bericht_ausgabe_->appendPlainText(
+        "Neuer Bericht:\nDatum: " + datum +
+        "\nFehlertyp: " + fehlerTyp +
+        "\nBeschreibung: " + beschreibung);
+}
+
+void ParkhausFenster::berichtSpeichern()
+{
+    bericht_verwaltung_.BerichtSpeichern();
+
+    QMessageBox::information(
+        this,
+        "Erfolg",
+        "Berichte wurden gespeichert.");
+}
+
+
+
+void ParkhausFenster::berichtAnzeigen()
+{
+    QFile datei(QDir::current().filePath("berichte.txt"));
+
+    qDebug() << "Berichte-Datei:" << datei.fileName();
+
+    if (!datei.open(QIODevice::ReadOnly | QIODevice::Text))
+    {
+        bericht_ausgabe_->setPlainText(
+            "Keine gespeicherten Berichte gefunden.");
+        return;
+    }
+
+    QTextStream in(&datei);
+    bericht_ausgabe_->setPlainText(in.readAll());
+
+    datei.close();
+
 }

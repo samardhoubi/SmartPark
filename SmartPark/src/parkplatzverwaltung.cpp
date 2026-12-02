@@ -1,8 +1,8 @@
-#include "ParkplatzVerwaltung.h"
+#include "parkplatzverwaltung.h"
 #include <iostream>
 
 ParkplatzVerwaltung::ParkplatzVerwaltung()
-    : stellplaetze(100, false)
+    : stellplaetze(48, false)
 {
 }
 

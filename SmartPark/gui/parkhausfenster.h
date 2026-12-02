@@ -8,6 +8,7 @@
 #include "parkplatzverwaltung.h"
 #include "praesenzsensor.h"
 #include "schranke.h"
+#include "berichtverwaltung.h"
 
 #include <QMainWindow>
 
@@ -16,6 +17,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <QString>
 
 class GrundrissWidget;
 class QComboBox;
@@ -40,11 +42,15 @@ private slots:
     void qrCodeScannen();
     void ticketAuswaehlen(int index);
     void ebeneAnzeigen(int ebene);
+    void berichtErstellen();
+    void berichtSpeichern();
+    void berichtAnzeigen();
 
 private:
     // Fachklassen (Reihenfolge wichtig: Referenzen muessen vorher existieren)
     ParkhausVerwaltung parkhaus_verwaltung_;
     ParkplatzVerwaltung parkplatz_verwaltung_;
+    BerichtVerwaltung bericht_verwaltung_;
     Schranke einfahrt_schranke_;
     Schranke ausfahrt_schranke_;
     TicketVerwaltung ticket_verwaltung_;
@@ -64,6 +70,10 @@ private:
     QSpinBox* stellplatz_auswahl_;
     QPushButton* parken_button_;
     QPushButton* scannen_button_;
+    QPushButton* bericht_erstellen_button_;
+    QPushButton* bericht_speichern_button_;
+    QPushButton* bericht_anzeigen_button_;
+    QPlainTextEdit* bericht_ausgabe_;
     QLabel* led_anzeige_;
     QLabel* scanner_meldung_;
     QPlainTextEdit* protokoll_;
@@ -72,12 +82,14 @@ private:
     QWidget* grundrissBereichErstellen();
     QWidget* scannerBereichErstellen();
     QWidget* protokollBereichErstellen();
+    QWidget* berichtBereichErstellen();
 
     const Ticket& ausgewaehltesTicket() const;
     void routeAnzeigen(const Ticket& ticket);
     void ledAnzeigen(LEDFarbe farbe);
     void freieStellplaetzeAnzeigen();
     void fahrzeugEntfernen(int stellplatz);
+
 };
 
 #endif // PARKHAUSFENSTER_H
