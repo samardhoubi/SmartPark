@@ -14,6 +14,7 @@ public:
     int stellplatzZuweisen();
     void stellplatzStatusZeigen();
     void stellplatzFreigeben();
+    void stellplatzFreigeben(int stellplatz);
 };
 
 #endif

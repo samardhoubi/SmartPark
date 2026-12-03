@@ -2,7 +2,7 @@
 #include "zahlungsverwaltung.h"
 #include "schranke.h"
 
-#include <iostream>
+#include <QDebug>
 
 Bezahlautomat::Bezahlautomat(ZahlungsVerwaltung* zahlungs_verwaltung, Schranke* schranke)
     : standort_("Ausfahrt"),
@@ -17,24 +17,21 @@ Bezahlautomat::Bezahlautomat(ZahlungsVerwaltung* zahlungs_verwaltung, Schranke* 
 
 void Bezahlautomat::kartenzahlungNFCVerarbeiten() {
     if (!status_) {
-        std::cout << "Bezahlautomat ist nicht verfuegbar."
-                  << std::endl;
+        qWarning("Bezahlautomat ist nicht verfuegbar.");
         return;
     }
 
-    std::cout << "Bitte Karte oder Smartphone an das Terminal halten..."
-              << std::endl;
+    qInfo("Bitte Karte oder Smartphone an das Terminal halten...");
 }
 
 bool Bezahlautomat::zahlungsbestaetigungSchicken(Zahlung* zahlung) {
     if (zahlungs_verwaltung_ == nullptr
         || !zahlungs_verwaltung_->zahlungspruefungDurchfuehren(zahlung)) {
-        std::cout << "Zahlung abgelehnt. Die Schranke bleibt geschlossen."
-                  << std::endl;
+        qWarning("Zahlung abgelehnt. Die Schranke bleibt geschlossen.");
         return false;
     }
 
-    std::cout << "Zahlung bestaetigt." << std::endl;
+    qInfo("Zahlung bestaetigt.");
     zahlungs_verwaltung_->zahlungsfreigabeDurchfuehren();
     return true;
 }
@@ -42,7 +39,6 @@ bool Bezahlautomat::zahlungsbestaetigungSchicken(Zahlung* zahlung) {
 void Bezahlautomat::ausfahrtFreigeben() {
     if (schranke_ != nullptr) {
         schranke_->oeffnen();
-        std::cout << "Ausfahrt freigegeben: Schranke geoeffnet."
-                  << std::endl;
+        qInfo("Ausfahrt freigegeben: Schranke geoeffnet.");
     }
 }

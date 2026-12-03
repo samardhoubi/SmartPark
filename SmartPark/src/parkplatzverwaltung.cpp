@@ -60,3 +60,20 @@ void ParkplatzVerwaltung::stellplatzFreigeben()
 
     std::cout << "Es gibt keinen belegten Stellplatz.\n";
 }
+
+// Free exactly the given parking space (e.g. the one of a car leaving)
+void ParkplatzVerwaltung::stellplatzFreigeben(int stellplatz)
+{
+    if (stellplatz < 1 || stellplatz > static_cast<int>(stellplaetze.size())
+        || !stellplaetze[stellplatz - 1])
+    {
+        std::cout << "Stellplatz " << stellplatz << " ist nicht belegt.\n";
+        return;
+    }
+
+    stellplaetze[stellplatz - 1] = false;
+
+    std::cout << "Stellplatz "
+              << stellplatz
+              << " wurde freigegeben.\n";
+}

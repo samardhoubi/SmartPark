@@ -25,6 +25,7 @@
 #include <QMessageBox>
 #include <QDir>
 #include <QDebug>
+#include <QTimer>
 namespace {
 
 // Leitet qInfo()/qWarning() der Fachklassen zusaetzlich in das Protokollfenster um.
@@ -42,6 +43,8 @@ void protokollHandler(QtMsgType typ, const QMessageLogContext& kontext, const QS
 }
 
 const int LED_GROESSE = 48;
+const double PARKGEBUEHR = 5.00;            // TODO: nach Parkdauer berechnen
+const int SCHRANKE_OFFEN_MS = 3000;         // so lange bleibt die Ausfahrtsschranke offen
 
 QString ledStil(const QString& farbe)
 {
@@ -59,6 +62,8 @@ ParkhausFenster::ParkhausFenster()
     bericht_verwaltung_(),
     einfahrt_schranke_(),
     ausfahrt_schranke_(),
+    zahlungs_verwaltung_(),
+    bezahlautomat_(&zahlungs_verwaltung_, &ausfahrt_schranke_),
     ticket_verwaltung_(parkhaus_verwaltung_),
     ticket_automat_(parkhaus_verwaltung_, einfahrt_schranke_, ausfahrt_schranke_),
     ticket_button_(new QPushButton("Ticket ziehen")),
@@ -88,6 +93,7 @@ ParkhausFenster::ParkhausFenster()
     oben->addWidget(einfahrtBereichErstellen());
     oben->addWidget(grundrissBereichErstellen(), 1);
     oben->addWidget(scannerBereichErstellen());
+    oben->addWidget(ausfahrtBereichErstellen());
 
     auto* zentral = new QWidget();
     auto* layout = new QVBoxLayout(zentral);
@@ -95,13 +101,14 @@ ParkhausFenster::ParkhausFenster()
     layout->addWidget(protokollBereichErstellen());
     layout->addWidget(berichtBereichErstellen());
     setCentralWidget(zentral);
-    setWindowTitle("SmartPark - Einfahrt und Parken");
+    setWindowTitle("SmartPark - Einfahrt, Parken und Ausfahrt");
 
     protokoll_ausgabe = [this](const QString& text) { protokoll_->appendPlainText(text); };
     vorheriger_handler = qInstallMessageHandler(protokollHandler);
 
     freieStellplaetzeAnzeigen();
     ledAnzeigen(LEDFarbe::Gruen);
+    ausfahrtSchrankeAnzeigen(false);
 }
 
 ParkhausFenster::~ParkhausFenster()
@@ -219,6 +226,39 @@ QWidget* ParkhausFenster::berichtBereichErstellen()
 
     return gruppe;
 }
+QWidget* ParkhausFenster::ausfahrtBereichErstellen()
+{
+    auto* gruppe = new QGroupBox("Ausfahrt - Bezahlautomat");
+    auto* layout = new QVBoxLayout(gruppe);
+
+    ausfahrt_ticket_auswahl_ = new QComboBox();
+    zahlungsmethode_auswahl_ = new QComboBox();
+    bezahlen_button_ = new QPushButton("Bezahlen");
+    ausfahrt_schranke_anzeige_ = new QLabel();
+    ausfahrt_meldung_ = new QLabel("Warte auf Fahrzeug.");
+
+    // Eintrag 0 ohne Zahlungsmethode: so laesst sich der Fehlerfall (Zahlung abgelehnt) zeigen
+    zahlungsmethode_auswahl_->addItems({"- bitte waehlen -", "Karte", "NFC"});
+    ausfahrt_schranke_anzeige_->setAlignment(Qt::AlignCenter);
+    ausfahrt_schranke_anzeige_->setMinimumHeight(36);
+    ausfahrt_meldung_->setWordWrap(true);
+
+    layout->addWidget(new QLabel("Ticket des Fahrers:"));
+    layout->addWidget(ausfahrt_ticket_auswahl_);
+    layout->addWidget(new QLabel(QString("Parkgebuehr: %1 EUR").arg(PARKGEBUEHR, 0, 'f', 2)));
+    layout->addWidget(new QLabel("Zahlungsmethode:"));
+    layout->addWidget(zahlungsmethode_auswahl_);
+    layout->addWidget(bezahlen_button_);
+    layout->addSpacing(12);
+    layout->addWidget(new QLabel("Ausfahrtsschranke:"));
+    layout->addWidget(ausfahrt_schranke_anzeige_);
+    layout->addWidget(ausfahrt_meldung_);
+    layout->addStretch();
+
+    connect(bezahlen_button_, &QPushButton::clicked, this, &ParkhausFenster::bezahlen);
+    return gruppe;
+}
+
 // ---------------------------------------------------------------
 // Ablauf: UC #2 Ticket anfragen, UC #6 QR-Code scannen, UC #7 Stellplatz bestaetigen
 // ---------------------------------------------------------------
@@ -239,6 +279,7 @@ void ParkhausFenster::ticketZiehen()
 
         tickets_.push_back(&ticket);
         ticket_auswahl_->addItem(QString::fromStdString(ticket.getQrCode()));
+        ausfahrt_ticket_auswahl_->addItem(QString::fromStdString(ticket.getQrCode()));
         ticket_auswahl_->setCurrentIndex(ticket_auswahl_->count() - 1);
         stellplatz_auswahl_->setValue(stellplatz);
         freieStellplaetzeAnzeigen();
@@ -358,6 +399,69 @@ void ParkhausFenster::freieStellplaetzeAnzeigen()
 void ParkhausFenster::fahrzeugEntfernen(int stellplatz)
 {
     grundriss_->belegungSetzen(stellplatz, false);
+}
+
+void ParkhausFenster::ausfahrtSchrankeAnzeigen(bool offen)
+{
+    const QString farbe = offen ? "#2ecc71" : "#e74c3c";
+    ausfahrt_schranke_anzeige_->setText(offen ? "OFFEN" : "ZU");
+    ausfahrt_schranke_anzeige_->setStyleSheet(
+        QString("background-color: %1; color: white; font-weight: bold; border-radius: 6px;")
+            .arg(farbe));
+}
+
+// ---------------------------------------------------------------
+// Ablauf: Ausfahrt - Parkgebuehr bezahlen, Schranke oeffnet
+// ---------------------------------------------------------------
+
+void ParkhausFenster::bezahlen()
+{
+    const int index = ausfahrt_ticket_auswahl_->currentIndex();
+    if (index < 0 || index >= static_cast<int>(tickets_.size())) {
+        ausfahrt_meldung_->setText("Bitte zuerst ein Ticket ziehen.");
+        return;
+    }
+
+    const Ticket& ticket = *tickets_[index];
+    if (ticket.getStatus() != TicketStatus::Gueltig) {
+        ausfahrt_meldung_->setText("Dieses Ticket wurde bereits bezahlt.");
+        return;
+    }
+
+    const std::string methode = zahlungsmethode_auswahl_->currentIndex() == 0
+        ? ""
+        : zahlungsmethode_auswahl_->currentText().toStdString();
+
+    zahlungen_.emplace_back(PARKGEBUEHR, methode);
+    bezahlautomat_.kartenzahlungNFCVerarbeiten();
+
+    if (!bezahlautomat_.zahlungsbestaetigungSchicken(&zahlungen_.back())) {
+        ausfahrt_meldung_->setText("Zahlung abgelehnt.\nBitte eine Zahlungsmethode waehlen.");
+        return;
+    }
+
+    // Ticket entwerten und Stellplatz wieder freigeben
+    ticket_verwaltung_.ticketEntwerten(ticket.getQrCode());
+    parkplatz_verwaltung_.stellplatzFreigeben(std::stoi(ticket.getZugewiesenerStellplatz()));
+    parkhaus_verwaltung_.increaseAnzahl();
+
+    const auto position = fahrzeug_position_.find(ticket.getQrCode());
+    if (position != fahrzeug_position_.end()) {
+        fahrzeugEntfernen(position->second);
+        fahrzeug_position_.erase(position);
+    }
+
+    freieStellplaetzeAnzeigen();
+    ausfahrtSchrankeAnzeigen(true);
+    ausfahrt_meldung_->setText(QString("Zahlung bestaetigt (%1 EUR).\nGute Fahrt!")
+                                   .arg(PARKGEBUEHR, 0, 'f', 2));
+
+    // Die Schranke schliesst nach kurzer Zeit wieder automatisch
+    QTimer::singleShot(SCHRANKE_OFFEN_MS, this, [this]() {
+        ausfahrt_schranke_.schliessen();
+        ausfahrtSchrankeAnzeigen(false);
+        ausfahrt_meldung_->setText("Warte auf Fahrzeug.");
+    });
 }
 void ParkhausFenster::berichtErstellen()
 {

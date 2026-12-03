@@ -9,6 +9,9 @@
 #include "praesenzsensor.h"
 #include "schranke.h"
 #include "berichtverwaltung.h"
+#include "zahlung.h"
+#include "zahlungsverwaltung.h"
+#include "bezahlautomat.h"
 
 #include <QMainWindow>
 
@@ -26,7 +29,8 @@ class QPlainTextEdit;
 class QPushButton;
 class QSpinBox;
 
-// Hauptfenster: Einfahrt (Ticketautomat), Grundriss mit Route und QR-Scanner am Stellplatz.
+// Hauptfenster: Einfahrt (Ticketautomat), Grundriss mit Route, QR-Scanner am Stellplatz
+// und Ausfahrt (Bezahlautomat).
 // Die Fachklassen werden hier nur benutzt, die Logik bleibt in den Fachklassen.
 class ParkhausFenster : public QMainWindow
 {
@@ -45,6 +49,7 @@ private slots:
     void berichtErstellen();
     void berichtSpeichern();
     void berichtAnzeigen();
+    void bezahlen();
 
 private:
     // Fachklassen (Reihenfolge wichtig: Referenzen muessen vorher existieren)
@@ -53,6 +58,9 @@ private:
     BerichtVerwaltung bericht_verwaltung_;
     Schranke einfahrt_schranke_;
     Schranke ausfahrt_schranke_;
+    ZahlungsVerwaltung zahlungs_verwaltung_;
+    Bezahlautomat bezahlautomat_;                            // braucht zahlungs_verwaltung_ und ausfahrt_schranke_
+    std::deque<Zahlung> zahlungen_;                          // deque: Zeiger in ZahlungsVerwaltung bleiben gueltig
     TicketVerwaltung ticket_verwaltung_;
     TicketAutomat ticket_automat_;
     std::deque<PraesenzSensor> sensoren_;                    // ein Sensor pro Stellplatz (deque: Referenzen bleiben gueltig)
@@ -77,18 +85,25 @@ private:
     QLabel* led_anzeige_;
     QLabel* scanner_meldung_;
     QPlainTextEdit* protokoll_;
+    QComboBox* ausfahrt_ticket_auswahl_;
+    QComboBox* zahlungsmethode_auswahl_;
+    QPushButton* bezahlen_button_;
+    QLabel* ausfahrt_schranke_anzeige_;
+    QLabel* ausfahrt_meldung_;
 
     QWidget* einfahrtBereichErstellen();
     QWidget* grundrissBereichErstellen();
     QWidget* scannerBereichErstellen();
     QWidget* protokollBereichErstellen();
     QWidget* berichtBereichErstellen();
+    QWidget* ausfahrtBereichErstellen();
 
     const Ticket& ausgewaehltesTicket() const;
     void routeAnzeigen(const Ticket& ticket);
     void ledAnzeigen(LEDFarbe farbe);
     void freieStellplaetzeAnzeigen();
     void fahrzeugEntfernen(int stellplatz);
+    void ausfahrtSchrankeAnzeigen(bool offen);
 
 };
 
