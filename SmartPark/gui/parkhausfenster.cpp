@@ -410,9 +410,6 @@ void ParkhausFenster::ausfahrtSchrankeAnzeigen(bool offen)
             .arg(farbe));
 }
 
-// ---------------------------------------------------------------
-// Ablauf: Ausfahrt - Parkgebuehr bezahlen, Schranke oeffnet
-// ---------------------------------------------------------------
 
 void ParkhausFenster::bezahlen()
 {
