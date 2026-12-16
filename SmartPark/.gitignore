@@ -3,3 +3,4 @@ build/
 
 # Qt Creator user-specific settings
 .qtcreator/*.user
+*.user
