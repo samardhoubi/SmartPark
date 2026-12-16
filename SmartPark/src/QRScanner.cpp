@@ -1,44 +1,35 @@
 #include "QRScanner.h"
 #include "Ticket.h"
+#include "TicketVerwaltung.h"
 
 #include <QDebug>
 
-QRScanner::QRScanner(ParkhausVerwaltung& parkhaus, PraesenzSensor& praesenz_sensor)
+QRScanner::QRScanner(TicketVerwaltung& ticket_verwaltung)
     : status_(true),
-    parkhaus_verwaltung_(parkhaus),
-    praesenz_sensor_(praesenz_sensor),
-    led_farbe_(LEDFarbe::Gruen),
-    belegter_stellplatz_(""),
-    ticket_stellplatz_("")
+      ticket_verwaltung_(ticket_verwaltung),
+      led_farbe_(LEDFarbe::Aus),
+      gelesener_qr_code_("")
 {
 }
-
-
-void QRScanner::belegungEmpfangen(const std::string& stellplatz)
-{
-    belegter_stellplatz_ = stellplatz;
-    LEDLeuchtet(LEDFarbe::Gelb);
-}
-
 
 bool QRScanner::QRCodeScan(const Ticket& ticket)
 {
+    gelesener_qr_code_.clear();
     if (!status_) {
         qWarning("QR-Scanner ist nicht verfuegbar.");
         return false;
     }
-
-    if (ticket.getQrCode().empty() || ticket.getStatus() != TicketStatus::Gueltig) {
-        qWarning("QR-Code ungueltig oder Ticket bereits verwendet.");
+    if (ticket.getQrCode().empty()) {
+        qWarning("QR-Code nicht lesbar.");
         LEDLeuchtet(LEDFarbe::Rot);
         return false;
     }
 
-    ticket_stellplatz_ = ticket.getZugewiesenerStellplatz();
-    qInfo("QR-Code %s gelesen.", ticket.getQrCode().c_str());
+    gelesener_qr_code_ = ticket.getQrCode();
+    LEDLeuchtet(LEDFarbe::Gelb);
+    qInfo("QR-Code %s gelesen.", gelesener_qr_code_.c_str());
     return true;
 }
-
 
 bool QRScanner::bestaetigung()
 {
@@ -46,37 +37,17 @@ bool QRScanner::bestaetigung()
         qWarning("QR-Scanner ist nicht verfuegbar.");
         return false;
     }
-
-    if (belegter_stellplatz_.empty() || ticket_stellplatz_.empty()) {
-        qWarning("Bestaetigung nicht moeglich: Belegung oder Ticket fehlt.");
+    if (gelesener_qr_code_.empty()) {
+        qWarning("Bestaetigung nicht moeglich: kein QR-Code gelesen.");
         return false;
     }
 
-    if (belegter_stellplatz_ != ticket_stellplatz_) {
-        qWarning("Falscher Stellplatz: belegt %s, zugewiesen %s.",
-                 belegter_stellplatz_.c_str(), ticket_stellplatz_.c_str());
-        LEDLeuchtet(LEDFarbe::Rot);
-        return false;
-    }
-
-    qInfo("Stellplatz %s bestaetigt.", ticket_stellplatz_.c_str());
-    LEDLeuchtet(LEDFarbe::Gruen);
-    return true;
+    const bool gueltig = ticket_verwaltung_.TicketStatusPrufen(gelesener_qr_code_);
+    LEDLeuchtet(gueltig ? LEDFarbe::Gruen : LEDFarbe::Rot);
+    return gueltig;
 }
 
 void QRScanner::LEDLeuchtet(LEDFarbe farbe)
 {
     led_farbe_ = farbe;
-
-    switch (farbe) {
-    case LEDFarbe::Gruen:
-        qInfo("LED: Gruen");
-        break;
-    case LEDFarbe::Rot:
-        qInfo("LED: Rot");
-        break;
-    case LEDFarbe::Gelb:
-        qInfo("LED: Gelb");
-        break;
-    }
 }

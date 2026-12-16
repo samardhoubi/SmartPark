@@ -1,24 +1,19 @@
 #include "hub.h"
 #include "parkhausverwaltung.h"
-#include <iostream>
+
 #include <QDebug>
 
-HUB::HUB(ParkhausVerwaltung* verwaltung)
-    : aktiv(false),
-    parkhausVerwaltung(verwaltung)
-{}
+HUB::HUB(const ParkhausVerwaltung& parkhaus_verwaltung)
+    : aktiv_(false),
+      parkhaus_verwaltung_(parkhaus_verwaltung),
+      anzeige_text_("")
+{
+}
 
 void HUB::aktualisieren()
 {
-    if (parkhausVerwaltung == nullptr)
-    {
-        std::cout << "Keine Parkhausverwaltung verbunden!\n";
-        return;
-    }
-
-    aktiv = true;
-
-    qInfo() << "HUB: Systemzustand wird aktualisiert.";
-
-    parkhausVerwaltung->updateState();
+    aktiv_ = true;
+    const int frei = parkhaus_verwaltung_.getAnzahlFreiePlaetze();
+    anzeige_text_ = frei > 0 ? "FREI " + std::to_string(frei) : "BESETZT";
+    qInfo("HUB: Anzeige \"%s\".", anzeige_text_.c_str());
 }

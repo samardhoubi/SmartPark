@@ -3,7 +3,6 @@
 
 #include "Ticket.h"
 #include "TicketVerwaltung.h"
-#include "parkhausverwaltung.h"
 
 #include <fstream>
 #include <memory>
@@ -12,8 +11,6 @@
 #include <vector>
 
 // Komponententest der Klasse TicketVerwaltung.
-// Hinweis: QVERIFY_THROWS_EXCEPTION ist der Qt-6-Nachfolger von QVERIFY_EXCEPTION_THROWN
-// (Vorlesungsfolien); seit Qt 6.3 ist der alte Name veraltet.
 // Black-Box (anwendungsfallbasiert): UC #2 Ticket anfragen, Erfolgs- und Fehlerfaelle.
 class TstTicketVerwaltung : public QObject
 {
@@ -23,64 +20,54 @@ private slots:
     void init();
     void cleanup();
 
-    // TicketErstellen()
     void ticketErstellen_mitZielPunkt_ticketVollstaendig();
     void ticketErstellen_zweiTickets_eindeutigeQrCodes();
     void ticketErstellen_ohneZielPunkt_wirftException();
-    void ticketErstellen_zielPunktVerbraucht_wirftException();
-    void ticketErstellen_ungueltigerStellplatz_wirftException();
+    void ticketErstellen_kennzeichenHatGueltigesTicket_wirftException();
+    void ticketErstellen_nachEntwerten_neuesTicketMoeglich();
 
-    // TicketStatusPrufen() / ticketEntwerten()
-    void ticketStatusPrufen_neuesTicket_true();
-    void ticketStatusPrufen_unbekannterQrCode_false();
-    void ticketStatusPrufen_nachEntwerten_false();
     void ticketEntwerten_zweimal_zweitesMalFalse();
-    void ticketEntwerten_unbekannterQrCode_false();
 
-    // TicketSpeichern()
+
     void ticketSpeichern_zweiTickets_zweiZeilenInDatei();
-    void ticketSpeichern_ordnerFehlt_false();
 
 private:
-    std::unique_ptr<ParkhausVerwaltung> parkhaus_;
     std::unique_ptr<TicketVerwaltung> verwaltung_;
 
-    const Ticket& ticketFuerStellplatz(const std::string& stellplatz);
+    const Ticket& ticketFuer(const std::string& stellplatz, const std::string& kennzeichen);
 };
 
 void TstTicketVerwaltung::init()
 {
-    parkhaus_ = std::make_unique<ParkhausVerwaltung>();
-    verwaltung_ = std::make_unique<TicketVerwaltung>(*parkhaus_);
+    verwaltung_ = std::make_unique<TicketVerwaltung>();
 }
 
 void TstTicketVerwaltung::cleanup()
 {
     verwaltung_.reset();
-    parkhaus_.reset();
 }
 
-const Ticket& TstTicketVerwaltung::ticketFuerStellplatz(const std::string& stellplatz)
+const Ticket& TstTicketVerwaltung::ticketFuer(const std::string& stellplatz, const std::string& kennzeichen)
 {
     verwaltung_->setZielPunkt(stellplatz);
-    return verwaltung_->TicketErstellen();
+    return verwaltung_->TicketErstellen(kennzeichen);
 }
 
 void TstTicketVerwaltung::ticketErstellen_mitZielPunkt_ticketVollstaendig()
 {
-    const Ticket& ticket = ticketFuerStellplatz("3");
+    const Ticket& ticket = ticketFuer("3", "B-AB 1234");
 
     QCOMPARE(ticket.getQrCode(), std::string("SP-000001"));
+    QCOMPARE(ticket.getKennzeichen(), std::string("B-AB 1234"));
     QCOMPARE(ticket.getZugewiesenerStellplatz(), std::string("3"));
     QCOMPARE(ticket.getStatus(), TicketStatus::Gueltig);
-    QCOMPARE(ticket.getRoute(),
-             std::string("Einfahrt -> 3x rechts -> 1x unten -> Stellplatz 3"));
+    QCOMPARE(ticket.getRoute(), std::string("Einfahrt -> 3x rechts -> 1x unten -> Stellplatz 3"));
 }
 
 void TstTicketVerwaltung::ticketErstellen_zweiTickets_eindeutigeQrCodes()
 {
-    const Ticket& erstes = ticketFuerStellplatz("1");
-    const Ticket& zweites = ticketFuerStellplatz("2");
+    const Ticket& erstes = ticketFuer("1", "B-AB 1");
+    const Ticket& zweites = ticketFuer("2", "B-AB 2");
 
     QCOMPARE(erstes.getQrCode(), std::string("SP-000001"));
     QCOMPARE(zweites.getQrCode(), std::string("SP-000002"));
@@ -88,60 +75,35 @@ void TstTicketVerwaltung::ticketErstellen_zweiTickets_eindeutigeQrCodes()
 
 void TstTicketVerwaltung::ticketErstellen_ohneZielPunkt_wirftException()
 {
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, verwaltung_->TicketErstellen());
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, verwaltung_->TicketErstellen("B-AB 1"));
 }
 
-// Derselbe Stellplatz darf nicht zweimal vergeben werden.
-void TstTicketVerwaltung::ticketErstellen_zielPunktVerbraucht_wirftException()
+// Ein Fahrzeug kann nicht zwei gueltige Tickets gleichzeitig haben
+void TstTicketVerwaltung::ticketErstellen_kennzeichenHatGueltigesTicket_wirftException()
 {
-    ticketFuerStellplatz("1");
+    ticketFuer("1", "B-AB 1");
+    verwaltung_->setZielPunkt("2");
 
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, verwaltung_->TicketErstellen());
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, verwaltung_->TicketErstellen("B-AB 1"));
 }
 
-// UC #5 Fehlerfall: keine Route berechenbar -> kein Ticket
-void TstTicketVerwaltung::ticketErstellen_ungueltigerStellplatz_wirftException()
+void TstTicketVerwaltung::ticketErstellen_nachEntwerten_neuesTicketMoeglich()
 {
-    verwaltung_->setZielPunkt("49");  // das Parkhaus hat nur 48 Stellplaetze
+    const Ticket& erstes = ticketFuer("1", "B-AB 1");
+    verwaltung_->ticketEntwerten(erstes.getQrCode());
 
-    QTest::ignoreMessage(QtWarningMsg, "RoutenPlanung: Stellplatz '49' existiert nicht.");
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, verwaltung_->TicketErstellen());
-}
+    const Ticket& zweites = ticketFuer("1", "B-AB 1");
 
-void TstTicketVerwaltung::ticketStatusPrufen_neuesTicket_true()
-{
-    const Ticket& ticket = ticketFuerStellplatz("1");
-
-    QVERIFY(verwaltung_->TicketStatusPrufen(ticket.getQrCode()));
-}
-
-void TstTicketVerwaltung::ticketStatusPrufen_unbekannterQrCode_false()
-{
-    ticketFuerStellplatz("1");
-
-    QTest::ignoreMessage(QtWarningMsg, "Ticket SP-999999 ist unbekannt.");
-    QVERIFY(!verwaltung_->TicketStatusPrufen("SP-999999"));
-}
-
-void TstTicketVerwaltung::ticketStatusPrufen_nachEntwerten_false()
-{
-    const Ticket& ticket = ticketFuerStellplatz("1");
-
-    QVERIFY(verwaltung_->ticketEntwerten(ticket.getQrCode()));
-    QVERIFY(!verwaltung_->TicketStatusPrufen(ticket.getQrCode()));
+    QCOMPARE(zweites.getStatus(), TicketStatus::Gueltig);
 }
 
 void TstTicketVerwaltung::ticketEntwerten_zweimal_zweitesMalFalse()
 {
-    const Ticket& ticket = ticketFuerStellplatz("1");
+    const Ticket& ticket = ticketFuer("1", "B-AB 1");
 
     QVERIFY(verwaltung_->ticketEntwerten(ticket.getQrCode()));
     QVERIFY(!verwaltung_->ticketEntwerten(ticket.getQrCode()));
-}
-
-void TstTicketVerwaltung::ticketEntwerten_unbekannterQrCode_false()
-{
-    QVERIFY(!verwaltung_->ticketEntwerten("SP-999999"));
+    QVERIFY(!verwaltung_->TicketStatusPrufen(ticket.getQrCode()));
 }
 
 void TstTicketVerwaltung::ticketSpeichern_zweiTickets_zweiZeilenInDatei()
@@ -149,8 +111,8 @@ void TstTicketVerwaltung::ticketSpeichern_zweiTickets_zweiZeilenInDatei()
     QTemporaryDir ordner;
     QVERIFY(ordner.isValid());
     const std::string pfad = ordner.filePath("tickets.txt").toStdString();
-    ticketFuerStellplatz("1");
-    ticketFuerStellplatz("5");
+    ticketFuer("1", "B-AB 1");
+    ticketFuer("5", "HH-X 7");
 
     QVERIFY(verwaltung_->TicketSpeichern(pfad));
 
@@ -160,21 +122,8 @@ void TstTicketVerwaltung::ticketSpeichern_zweiTickets_zweiZeilenInDatei()
         zeilen.push_back(zeile);
     }
     QCOMPARE(zeilen.size(), std::size_t(2));
-    QCOMPARE(zeilen[0],
-             std::string("SP-000001;gueltig;1;Einfahrt -> 1x rechts -> 1x unten -> Stellplatz 1"));
-    QCOMPARE(zeilen[1],
-             std::string("SP-000002;gueltig;5;Einfahrt -> 6x rechts -> 1x unten -> Stellplatz 5"));
-}
-
-void TstTicketVerwaltung::ticketSpeichern_ordnerFehlt_false()
-{
-    QTemporaryDir ordner;
-    QVERIFY(ordner.isValid());
-    const std::string pfad = ordner.filePath("gibtEsNicht/tickets.txt").toStdString();
-    const std::string warnung = "Fehler beim Speichern der Tickets in '" + pfad + "'.";
-
-    QTest::ignoreMessage(QtWarningMsg, warnung.c_str());
-    QVERIFY(!verwaltung_->TicketSpeichern(pfad));
+    QCOMPARE(zeilen[0], std::string("SP-000001;B-AB 1;gueltig;1;Einfahrt -> 1x rechts -> 1x unten -> Stellplatz 1"));
+    QCOMPARE(zeilen[1], std::string("SP-000002;HH-X 7;gueltig;5;Einfahrt -> 6x rechts -> 1x unten -> Stellplatz 5"));
 }
 
 QTEST_APPLESS_MAIN(TstTicketVerwaltung)

@@ -1,76 +1,43 @@
 #include "berichtverwaltung.h"
-#include "bericht.h"
-#include <iostream>
+
+#include <QDebug>
+
 #include <fstream>
-#include <string>
+#include <sstream>
 
 BerichtVerwaltung::BerichtVerwaltung()
+    : berichte_{},
+      gespeicherte_berichte_(0)
 {
 }
 
-// Destructor: deletes all dynamically created reports
-BerichtVerwaltung::~BerichtVerwaltung()
+void BerichtVerwaltung::BerichtErstellen(const std::string& datum, const std::string& fehler_typ,
+                                         const std::string& beschreibung)
 {
-    for (Bericht* bericht : berichte)
-    {
-        delete bericht;
-    }
-
-    berichte.clear();
+    berichte_.emplace_back(datum, fehler_typ, beschreibung);
+    qInfo("Bericht erstellt: %s - %s", fehler_typ.c_str(), beschreibung.c_str());
 }
 
-// Create a new report
-void BerichtVerwaltung::BerichtErstellen()
+bool BerichtVerwaltung::BerichtSpeichern(const std::string& datei_pfad)
 {
-    Bericht* bericht = new Bericht();
-
-    bericht->erstellung();
-
-    berichte.push_back(bericht);
-}
-void BerichtVerwaltung::BerichtErstellen(
-    const std::string& datum,
-    const std::string& fehlerTyp,
-    const std::string& beschreibung)
-{
-    Bericht* bericht = new Bericht();
-
-    bericht->datenSetzen(datum, fehlerTyp, beschreibung);
-
-    berichte.push_back(bericht);
-}
-// Save all reports
-void BerichtVerwaltung::BerichtSpeichern()
-{
-    for (Bericht* bericht : berichte)
-    {
-        if (bericht != nullptr)
-        {
-            bericht->speicherung();
-            delete bericht;
+    while (gespeicherte_berichte_ < berichte_.size()) {
+        if (!berichte_[gespeicherte_berichte_].speicherung(datei_pfad)) {
+            return false;
         }
+        ++gespeicherte_berichte_;
     }
-
-    berichte.clear();
+    qInfo("Alle Berichte in '%s' gespeichert.", datei_pfad.c_str());
+    return true;
 }
-// Retrieve and display saved reports
-void BerichtVerwaltung::BerichtAbrufen()
+
+std::string BerichtVerwaltung::BerichtAbrufen(const std::string& datei_pfad) const
 {
-    std::ifstream datei("berichte.txt");
-
-    if (datei.is_open())
-    {
-        std::string zeile;
-
-        while (std::getline(datei, zeile))
-        {
-            std::cout << zeile << '\n';
-        }
-
-        datei.close();
+    std::ifstream datei(datei_pfad);
+    if (!datei.is_open()) {
+        qInfo("Keine gespeicherten Berichte gefunden.");
+        return "";
     }
-    else
-    {
-        std::cout << "Keine gespeicherten Berichte gefunden.\n";
-    }
+    std::ostringstream inhalt;
+    inhalt << datei.rdbuf();
+    return inhalt.str();
 }

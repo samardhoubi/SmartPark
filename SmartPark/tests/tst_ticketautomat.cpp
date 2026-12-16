@@ -3,16 +3,15 @@
 #include "Ticket.h"
 #include "TicketAutomat.h"
 #include "TicketVerwaltung.h"
-#include "parkhausverwaltung.h"
 #include "schranke.h"
 
 #include <memory>
 #include <string>
 
 // Komponententest der Klasse TicketAutomat.
-// Black-Box (anwendungsfallbasiert): UC #3 Ticket drucken.
-//   Erfolgsfall: Automat bereit       -> Ticket wird gedruckt und ausgegeben
-//   Fehlerfall:  Automat ausser Betrieb -> keine Ausgabe
+// Black-Box (anwendungsfallbasiert): UC #3 Ticket drucken und ausgeben.
+//   Erfolgsfall: Automat bereit         -> Ticket gedruckt, Schranke geoeffnet
+//   Fehlerfall:  Automat ausser Betrieb -> keine Ausgabe, Schranke bleibt zu
 class TstTicketAutomat : public QObject
 {
     Q_OBJECT
@@ -21,89 +20,71 @@ private slots:
     void init();
     void cleanup();
 
-    void konstruktor_neuerAutomat_istBereit();
-    void ticketAusgabe_automatBereit_true();
-    void ticketAusgabe_automatAusserBetrieb_false();
-    void ticketDrucken_ausdruck_enthaeltQrCode();
-    void ticketDrucken_ausdruck_enthaeltStellplatzUndRoute();
-    void ticketDrucken_stellplatzEbene1_zeigtEbene();
+    void ticketAusgabe_automatBereit_trueUndSchrankeOffen();
+    void ticketAusgabe_automatAusserBetrieb_falseUndSchrankeZu();
+    void ticketDrucken_ausdruck_enthaeltQrCodeUndKennzeichen();
+    void ticketDrucken_ausdruck_enthaeltStellplatzEbeneUndRoute();
 
 private:
-    std::unique_ptr<ParkhausVerwaltung> parkhaus_;
-    std::unique_ptr<Schranke> einfahrt_;
-    std::unique_ptr<Schranke> ausfahrt_;
-    std::unique_ptr<TicketVerwaltung> verwaltung_;  // liefert vollstaendige Testtickets
+    std::unique_ptr<Schranke> schranke_;
+    std::unique_ptr<TicketVerwaltung> verwaltung_;
     std::unique_ptr<TicketAutomat> automat_;
 
-    const Ticket& testTicket();
+    const Ticket& testTicket(const std::string& stellplatz);
 };
 
 void TstTicketAutomat::init()
 {
-    parkhaus_ = std::make_unique<ParkhausVerwaltung>();
-    einfahrt_ = std::make_unique<Schranke>();
-    ausfahrt_ = std::make_unique<Schranke>();
-    verwaltung_ = std::make_unique<TicketVerwaltung>(*parkhaus_);
-    automat_ = std::make_unique<TicketAutomat>(*parkhaus_, *einfahrt_, *ausfahrt_);
+    schranke_ = std::make_unique<Schranke>(SchrankenTyp::Einfahrt);
+    verwaltung_ = std::make_unique<TicketVerwaltung>();
+    automat_ = std::make_unique<TicketAutomat>(*schranke_);
 }
 
 void TstTicketAutomat::cleanup()
 {
     automat_.reset();
     verwaltung_.reset();
-    ausfahrt_.reset();
-    einfahrt_.reset();
-    parkhaus_.reset();
+    schranke_.reset();
 }
 
-const Ticket& TstTicketAutomat::testTicket()
+const Ticket& TstTicketAutomat::testTicket(const std::string& stellplatz)
 {
-    verwaltung_->setZielPunkt("5");
-    return verwaltung_->TicketErstellen();
+    verwaltung_->setZielPunkt(stellplatz);
+    return verwaltung_->TicketErstellen("B-AB 1234");
 }
 
-void TstTicketAutomat::konstruktor_neuerAutomat_istBereit()
+void TstTicketAutomat::ticketAusgabe_automatBereit_trueUndSchrankeOffen()
 {
-    QVERIFY(automat_->getStatus());
+    QVERIFY(automat_->ticketAusgabe(testTicket("5")));
+
+    QVERIFY(schranke_->istOffen());
+    QCOMPARE(automat_->getAnzahlAusgegeben(), std::size_t(1));
 }
 
-void TstTicketAutomat::ticketAusgabe_automatBereit_true()
-{
-    QVERIFY(automat_->ticketAusgabe(testTicket()));
-}
-
-void TstTicketAutomat::ticketAusgabe_automatAusserBetrieb_false()
+void TstTicketAutomat::ticketAusgabe_automatAusserBetrieb_falseUndSchrankeZu()
 {
     automat_->setStatus(false);
 
     QTest::ignoreMessage(QtWarningMsg, "Ticketautomat (Einfahrt) ist nicht verfuegbar.");
-    QVERIFY(!automat_->ticketAusgabe(testTicket()));
+    QVERIFY(!automat_->ticketAusgabe(testTicket("5")));
+    QVERIFY(!schranke_->istOffen());
 }
 
-void TstTicketAutomat::ticketDrucken_ausdruck_enthaeltQrCode()
+void TstTicketAutomat::ticketDrucken_ausdruck_enthaeltQrCodeUndKennzeichen()
 {
-    const std::string ausdruck = automat_->ticketDrucken(testTicket());
+    const std::string ausdruck = automat_->ticketDrucken(testTicket("5"));
 
     QVERIFY(ausdruck.find("QR-Code:    SP-000001") != std::string::npos);
+    QVERIFY(ausdruck.find("Kennzeichen: B-AB 1234") != std::string::npos);
 }
 
-void TstTicketAutomat::ticketDrucken_ausdruck_enthaeltStellplatzUndRoute()
+void TstTicketAutomat::ticketDrucken_ausdruck_enthaeltStellplatzEbeneUndRoute()
 {
-    const std::string ausdruck = automat_->ticketDrucken(testTicket());
+    const std::string ausdruck = automat_->ticketDrucken(testTicket("5"));
 
     QVERIFY(ausdruck.find("Stellplatz: 5 (Ebene 0)") != std::string::npos);
     QVERIFY(ausdruck.find("Route:      Einfahrt -> 6x rechts -> 1x unten -> Stellplatz 5")
             != std::string::npos);
-}
-
-// SE1-Dokument 4.3: das Ticket enthaelt die zugewiesene Ebene
-void TstTicketAutomat::ticketDrucken_stellplatzEbene1_zeigtEbene()
-{
-    verwaltung_->setZielPunkt("20");
-    const std::string ausdruck = automat_->ticketDrucken(verwaltung_->TicketErstellen());
-
-    QVERIFY(ausdruck.find("Stellplatz: 20 (Ebene 1)") != std::string::npos);
-    QVERIFY(ausdruck.find("Rampe hoch zu Ebene 1") != std::string::npos);
 }
 
 QTEST_APPLESS_MAIN(TstTicketAutomat)

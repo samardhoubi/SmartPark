@@ -1,19 +1,17 @@
 #include "TicketAutomat.h"
 #include "RoutenPlanung.h"
 #include "Ticket.h"
-#include "parkhausverwaltung.h"
+#include "schranke.h"
+#include "zeitformat.h"
 
 #include <QDebug>
 
-TicketAutomat::TicketAutomat(ParkhausVerwaltung& parkhaus, Schranke& einfahrt, Schranke& ausfahrt)
+TicketAutomat::TicketAutomat(Schranke& einfahrt_schranke)
     : standort_("Einfahrt"),
-    status_(true),
-    parkhaus_verwaltung_(parkhaus),
-    einfahrt_schranke_(einfahrt),
-    ausfahrt_schranke_(ausfahrt),
-    tickets_{}
+      status_(true),
+      einfahrt_schranke_(einfahrt_schranke),
+      ausgegebene_qr_codes_{}
 {
-    parkhaus_verwaltung_.ticketAutomat.push_back(this);
 }
 
 bool TicketAutomat::ticketAusgabe(const Ticket& ticket)
@@ -24,8 +22,9 @@ bool TicketAutomat::ticketAusgabe(const Ticket& ticket)
     }
 
     qInfo("%s", ticketDrucken(ticket).c_str());
-    tickets_.push_back(&ticket);
+    ausgegebene_qr_codes_.push_back(ticket.getQrCode());
     qInfo("Bitte nehmen Sie Ihr Ticket.");
+    einfahrt_schranke_.oeffnen();
     return true;
 }
 
@@ -36,7 +35,9 @@ std::string TicketAutomat::ticketDrucken(const Ticket& ticket) const
 
     return "----- PARKTICKET -----\n"
            "QR-Code:    " + ticket.getQrCode() + "\n"
-                                  "Stellplatz: " + ticket.getZugewiesenerStellplatz() + ebenen_text + "\n"
-                                                                "Route:      " + ticket.getRoute() + "\n"
-                                 "----------------------";
+           "Kennzeichen: " + ticket.getKennzeichen() + "\n"
+           "Einfahrt:   " + zeitText(ticket.getErstellungsZeit()) + "\n"
+           "Stellplatz: " + ticket.getZugewiesenerStellplatz() + ebenen_text + "\n"
+           "Route:      " + ticket.getRoute() + "\n"
+           "----------------------";
 }

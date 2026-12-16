@@ -2,28 +2,20 @@ cmake_minimum_required(VERSION 3.16)
 
 project(SmartPark LANGUAGES CXX)
 
-# Ordnerstruktur:
-#   include/  Header der Fachklassen (.h)
-#   src/      Quelltexte der Fachklassen (.cpp) und main.cpp
-#   tests/    QtTest-Komponententests und Tests des Teams
-#   gui/      grafische Oberflaeche (Qt Widgets)
+
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Qt: moc for Q_OBJECT classes (GUI + QtTest classes)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 
-# Works with Qt 6 and Qt 5 - whichever is installed in the Qt Creator kit
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Widgets Test)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Widgets Test)
+find_package(Qt6 6.3 REQUIRED COMPONENTS Core Widgets Test)
 
-# ---------------------------------------------------------------
-# Fachklassen (aus dem UML-Klassendiagramm) als eigene Bibliothek.
-# So koennen App und Tests dieselben Klassen verwenden.
-# ---------------------------------------------------------------
+
 add_library(SmartParkCore STATIC
+    include/ledfarbe.h
+    include/zeitformat.h
     include/Ticket.h               src/Ticket.cpp
     include/TicketVerwaltung.h     src/TicketVerwaltung.cpp
     include/TicketAutomat.h        src/TicketAutomat.cpp
@@ -33,6 +25,7 @@ add_library(SmartParkCore STATIC
     include/naeherungssensor.h     src/naeherungssensor.cpp
     include/praesenzsensor.h       src/praesenzsensor.cpp
     include/schranke.h             src/schranke.cpp
+    include/kamera.h               src/kamera.cpp
     include/parkhaus.h             src/parkhaus.cpp
     include/parkhausverwaltung.h   src/parkhausverwaltung.cpp
     include/parkplatzverwaltung.h  src/parkplatzverwaltung.cpp
@@ -44,35 +37,34 @@ add_library(SmartParkCore STATIC
     include/bezahlautomat.h        src/bezahlautomat.cpp
 )
 target_include_directories(SmartParkCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(SmartParkCore PUBLIC Qt${QT_VERSION_MAJOR}::Core)
+target_link_libraries(SmartParkCore PUBLIC Qt6::Core)
 
-# ---------------------------------------------------------------
-# Anwendung
-# ---------------------------------------------------------------
+
 add_executable(SmartPark
     src/main.cpp
 )
 target_link_libraries(SmartPark PRIVATE SmartParkCore)
 
-# ---------------------------------------------------------------
-# Grafische Oberflaeche (Qt Widgets)
-# ---------------------------------------------------------------
+
 add_executable(SmartParkGui
     gui/gui_main.cpp
-    gui/parkhausfenster.h   gui/parkhausfenster.cpp
+    gui/parkbetrieb.h       gui/parkbetrieb.cpp
+    gui/leitstandfenster.h  gui/leitstandfenster.cpp
     gui/grundrisswidget.h   gui/grundrisswidget.cpp
+    gui/zufahrtwidget.h     gui/zufahrtwidget.cpp
+    gui/zufahrtfenster.h    gui/zufahrtfenster.cpp
+    gui/schrankendetailwidget.h   gui/schrankendetailwidget.cpp
+    gui/schrankendetailfenster.h  gui/schrankendetailfenster.cpp
 )
-target_link_libraries(SmartParkGui PRIVATE SmartParkCore Qt${QT_VERSION_MAJOR}::Widgets)
+target_link_libraries(SmartParkGui PRIVATE SmartParkCore Qt6::Widgets)
 set_target_properties(SmartParkGui PROPERTIES WIN32_EXECUTABLE ON)
 
-# ---------------------------------------------------------------
-# Unit-Tests mit QtTest (ein Testprogramm pro Klasse)
-# ---------------------------------------------------------------
+
 enable_testing()
 
 function(smartpark_test name)
     add_executable(${name} tests/${name}.cpp)
-    target_link_libraries(${name} PRIVATE SmartParkCore Qt${QT_VERSION_MAJOR}::Test)
+    target_link_libraries(${name} PRIVATE SmartParkCore Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
 
@@ -81,5 +73,11 @@ smartpark_test(tst_routenplanung)
 smartpark_test(tst_ticketverwaltung)
 smartpark_test(tst_ticketautomat)
 smartpark_test(tst_qrscanner)
-smartpark_test(tst_sensor)
-smartpark_test(tst_schranke)
+smartpark_test(tst_kamera)
+smartpark_test(tst_hardware)
+smartpark_test(tst_parkplatzverwaltung)
+smartpark_test(tst_zahlung)
+smartpark_test(tst_bezahlautomat)
+smartpark_test(tst_berichtverwaltung)
+smartpark_test(tst_parkhausverwaltung)
+

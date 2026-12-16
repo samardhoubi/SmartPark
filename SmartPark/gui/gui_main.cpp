@@ -1,14 +1,15 @@
-#include "parkhausfenster.h"
+#include "leitstandfenster.h"
 
 #include <QApplication>
 
 int main(int argc, char* argv[])
 {
+    const int BREITE = 1400;
+    const int HOEHE = 780;
+
     QApplication app(argc, argv);
-
-    ParkhausFenster fenster;
-    fenster.resize(1200, 650);
-    fenster.show();
-
+    LeitstandFenster leitstand;
+    leitstand.resize(BREITE, HOEHE);
+    leitstand.show();
     return app.exec();
 }

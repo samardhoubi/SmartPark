@@ -13,7 +13,6 @@
 
 namespace {
 
-
 const std::vector<std::vector<std::string>> GRUNDRISSE = {
     {
         "E........R",
@@ -76,7 +75,6 @@ Feld feldAusIndex(int index)
 {
     return {index / (HOEHE * BREITE), (index / BREITE) % HOEHE, index % BREITE};
 }
-
 
 int schaetzung(const Feld& von, const Feld& nach)
 {
@@ -141,10 +139,11 @@ std::vector<Feld> pfadZusammensetzen(const std::vector<int>& vorgaenger, int zie
 
 std::vector<Feld> aStern(const Feld& start, const Feld& ziel)
 {
-    using Eintrag = std::pair<int, int>;  // (geschaetzte Gesamtkosten f, Feldindex)
+    using Eintrag = std::pair<int, int>;
     std::priority_queue<Eintrag, std::vector<Eintrag>, std::greater<Eintrag>> offen;
-    std::vector<int> kosten(EBENEN * HOEHE * BREITE, INT_MAX);
-    std::vector<int> vorgaenger(EBENEN * HOEHE * BREITE, -1);
+    const std::size_t anzahl_felder = static_cast<std::size_t>(EBENEN) * HOEHE * BREITE;
+    std::vector<int> kosten(anzahl_felder, INT_MAX);
+    std::vector<int> vorgaenger(anzahl_felder, -1);
 
     kosten[index(start)] = 0;
     offen.push({schaetzung(start, ziel), index(start)});
@@ -185,7 +184,6 @@ const Richtung& richtungZwischen(const Feld& von, const Feld& nach)
     return RICHTUNGEN[0];
 }
 
-
 std::string pfadAlsText(const std::vector<Feld>& pfad, const std::string& stellplatz)
 {
     std::string text = "Einfahrt";
@@ -219,7 +217,7 @@ int stellplaetzeProEbene()
     return anzahl;
 }
 
-}  // namespace
+}
 
 RoutenPlanung::RoutenPlanung(const Ticket& ticket)
     : route_(""),

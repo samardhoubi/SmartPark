@@ -1,25 +1,48 @@
 #include "zahlungsverwaltung.h"
-#include "zahlung.h"
-#include "bezahlautomat.h"
+
+#include <QDebug>
+
+#include <algorithm>
 
 ZahlungsVerwaltung::ZahlungsVerwaltung()
-    : zahlungen_{},
-    bezahlautomat_(nullptr),
-    parkhaus_verwaltung_(nullptr)
+    : zahlungen_{}
 {
 }
 
-bool ZahlungsVerwaltung::zahlungspruefungDurchfuehren(Zahlung* zahlung) {
-    if (zahlung == nullptr || !zahlung->zahlungspruefung()) {
-        return false;
+ZahlungsErgebnis ZahlungsVerwaltung::zahlungspruefungDurchfuehren(Zahlung& zahlung, KalenderMonat heute)
+{
+    const ZahlungsErgebnis ergebnis = zahlung.zahlungspruefung(heute);
+    if (ergebnis != ZahlungsErgebnis::Erfolgreich) {
+        zahlung.zahlungAblehnen();
+        zahlungen_.push_back(zahlung);
+        qWarning("Zahlung abgelehnt: %s.", Zahlung::ergebnisText(ergebnis).c_str());
     }
-    zahlung->zahlungsbestaetigung();
-    zahlungen_.push_back(zahlung);
-    return true;
+    return ergebnis;
 }
 
-void ZahlungsVerwaltung::zahlungsfreigabeDurchfuehren() {
-    if (bezahlautomat_ != nullptr) {
-        bezahlautomat_->ausfahrtFreigeben();
+void ZahlungsVerwaltung::zahlungsfreigabeDurchfuehren(Zahlung& zahlung)
+{
+    zahlung.zahlungsbestaetigung();
+    zahlungen_.push_back(zahlung);
+    qInfo("Zahlung ueber %.2f EUR per %s bestaetigt.", zahlung.getBetrag(),
+          Zahlung::methodeText(zahlung.getZahlungsmethode()).c_str());
+}
+
+double ZahlungsVerwaltung::getUmsatz() const
+{
+    double umsatz = 0.0;
+    for (const Zahlung& zahlung : zahlungen_) {
+        if (zahlung.getStatus() == ZahlungsStatus::Bestaetigt) {
+            umsatz += zahlung.getBetrag();
+        }
     }
+    return umsatz;
+}
+
+int ZahlungsVerwaltung::getAnzahlAbgelehnt() const
+{
+    return static_cast<int>(std::count_if(zahlungen_.begin(), zahlungen_.end(),
+                                          [](const Zahlung& zahlung) {
+                                              return zahlung.getStatus() == ZahlungsStatus::Abgelehnt;
+                                          }));
 }

@@ -1,53 +1,31 @@
-
 #include "bericht.h"
 
-#include <iostream>
+#include <QDebug>
+
 #include <fstream>
 
-Bericht::Bericht()
-    : datum(""),
-    fehlerTyp(""),
-    beschreibung(""),
-    berichtVerwaltung(nullptr)
+Bericht::Bericht(const std::string& datum, const std::string& fehler_typ, const std::string& beschreibung)
+    : datum_(datum),
+      fehler_typ_(fehler_typ),
+      beschreibung_(beschreibung)
 {
 }
 
-void Bericht::erstellung()
+std::string Bericht::erstellung() const
 {
-    std::cout << "Datum eingeben: ";
-    std::getline(std::cin, datum);
-
-    std::cout << "Fehlertyp eingeben: ";
-    std::getline(std::cin, fehlerTyp);
-
-    std::cout << "Beschreibung eingeben: ";
-    std::getline(std::cin, beschreibung);
-}
-void Bericht::datenSetzen(const std::string& datum,
-                          const std::string& fehlerTyp,
-                          const std::string& beschreibung)
-{
-    this->datum = datum;
-    this->fehlerTyp = fehlerTyp;
-    this->beschreibung = beschreibung;
+    return "Datum: " + datum_ + "\n"
+           "Fehlertyp: " + fehler_typ_ + "\n"
+           "Beschreibung: " + beschreibung_ + "\n"
+           "------------------------\n";
 }
 
-void Bericht::speicherung()
+bool Bericht::speicherung(const std::string& datei_pfad) const
 {
-    std::ofstream datei("berichte.txt", std::ios::app);
-
-    if (!datei.is_open())
-    {
-        std::cerr << "Fehler: Bericht konnte nicht gespeichert werden.\n";
-        return;
+    std::ofstream datei(datei_pfad, std::ios::app);
+    if (!datei.is_open()) {
+        qWarning("Bericht konnte nicht in '%s' gespeichert werden.", datei_pfad.c_str());
+        return false;
     }
-
-    datei << "Datum: " << datum << '\n';
-    datei << "Fehlertyp: " << fehlerTyp << '\n';
-    datei << "Beschreibung: " << beschreibung << '\n';
-    datei << "------------------------\n";
-
-    datei.close();
-
-    std::cout << "Bericht erfolgreich gespeichert.\n";
+    datei << erstellung();
+    return true;
 }

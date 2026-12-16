@@ -2,35 +2,54 @@
 
 #include <QDebug>
 
-PraesenzSensor::PraesenzSensor(int stellplatz)
-    : Sensor(SensorTyp::Praesenz),
-    stellplatz_(stellplatz),
-    empfaenger_()
+PraesenzSensor::PraesenzSensor(int id, int ebene, const std::string& bereich)
+    : Sensor("Praesenzsensor"),
+      id_(id),
+      is_present_(false),
+      ebene_(ebene),
+      bereich_(bereich),
+      led_farbe_(LEDFarbe::Aus),
+      alarm_aktiv_(false)
 {
 }
 
-bool PraesenzSensor::belegungErkennen()
+bool PraesenzSensor::belegungErkennen() const
 {
-    if (!status_) {
-        qWarning("Praesenzsensor (Stellplatz %d) ist nicht verfuegbar.", stellplatz_);
+    return getStatus() && is_present_;
+}
+
+std::string PraesenzSensor::statusUebermitteln() const
+{
+    const std::string status = "Stellplatz " + std::to_string(id_) + " (Ebene " + std::to_string(ebene_) + ", "
+                               + bereich_ + "): " + (belegungErkennen() ? "belegt" : "frei") + ", LED "
+                               + ledFarbeText(led_farbe_) + (LEDBlinkt() ? " (blinkt)" : "");
+    qInfo("%s", status.c_str());
+    return status;
+}
+
+bool PraesenzSensor::SignalUndInfosSenden() const
+{
+    if (!belegungErkennen()) {
         return false;
     }
-
-    return fahrzeug_vorhanden_;
+    qInfo("PraesenzSensor: Fahrzeug auf Stellplatz %d erkannt (Ebene %d, %s).",
+          id_, ebene_, bereich_.c_str());
+    return true;
 }
 
-void PraesenzSensor::statusUebermitteln()
+void PraesenzSensor::LEDLeuchtet(LEDFarbe farbe)
 {
-    if (!status_) {
-        qWarning("Praesenzsensor (Stellplatz %d) ist nicht verfuegbar.", stellplatz_);
-        return;
-    }
+    led_farbe_ = farbe;
+}
 
-    const bool belegt = belegungErkennen();
-    ++anzahl_meldungen_;
-    qInfo("Praesenzsensor Stellplatz %d: %s", stellplatz_, belegt ? "belegt" : "frei");
+void PraesenzSensor::alarmAusloesen()
+{
+    alarm_aktiv_ = true;
+    led_farbe_ = LEDFarbe::Rot;
+    qWarning("Stellplatz %d: Alarm - Fahrzeug steht auf einem fremden Stellplatz.", id_);
+}
 
-    if (empfaenger_) {
-        empfaenger_(stellplatz_, belegt);
-    }
+void PraesenzSensor::alarmBeenden()
+{
+    alarm_aktiv_ = false;
 }

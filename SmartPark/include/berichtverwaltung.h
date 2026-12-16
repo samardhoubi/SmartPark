@@ -1,30 +1,27 @@
-
 #ifndef BERICHTVERWALTUNG_H
 #define BERICHTVERWALTUNG_H
+
+#include "bericht.h"
+
 #include <string>
 #include <vector>
 
-class Bericht;
-
-class BerichtVerwaltung
-{
+// Sammelt Berichte, speichert sie in einer Datei und liest sie wieder ein.
+class BerichtVerwaltung {
 private:
-    std::vector<Bericht*> berichte;
+    std::vector<Bericht> berichte_;
+    std::size_t gespeicherte_berichte_;
 
 public:
     BerichtVerwaltung();
-    ~BerichtVerwaltung();
 
-
-    // Copying is disabled to avoid double deletion
-    BerichtVerwaltung(const BerichtVerwaltung&) = delete;
-    BerichtVerwaltung& operator=(const BerichtVerwaltung&) = delete;
-    void BerichtErstellen();
-    void BerichtErstellen(const std::string& datum,
-                          const std::string& fehlerTyp,
+    void BerichtErstellen(const std::string& datum, const std::string& fehler_typ,
                           const std::string& beschreibung);
-    void BerichtSpeichern();
-    void BerichtAbrufen();
+    bool BerichtSpeichern(const std::string& datei_pfad = "berichte.txt");
+    std::string BerichtAbrufen(const std::string& datei_pfad = "berichte.txt") const;
+
+    const std::vector<Bericht>& getBerichte() const { return berichte_; }
+    std::size_t getAnzahlUngespeichert() const { return berichte_.size() - gespeicherte_berichte_; }
 };
 
-#endif
+#endif // BERICHTVERWALTUNG_H

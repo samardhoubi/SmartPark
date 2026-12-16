@@ -1,47 +1,28 @@
 #include "naeherungssensor.h"
-#include "schranke.h"
 
 #include <QDebug>
 
-NaeherungSensor::NaeherungSensor(SensorTyp typ)
-    : Sensor(typ),
-    schranke_(nullptr)
+NaeherungSensor::NaeherungSensor(const std::string& standort)
+    : Sensor("Naeherungssensor"),
+      standort_(standort),
+      fahrzeug_erkannt_(false)
 {
 }
 
-bool NaeherungSensor::belegungErkennen()
+bool NaeherungSensor::fahrzeugErkennen() const
+{
+    return getStatus() && fahrzeug_erkannt_;
+}
+
+bool NaeherungSensor::belegungErkennen() const
 {
     return fahrzeugErkennen();
 }
 
-bool NaeherungSensor::fahrzeugErkennen()
+std::string NaeherungSensor::statusUebermitteln() const
 {
-    if (!status_) {
-        qWarning("%s ist nicht verfuegbar.", getTypText().c_str());
-        return false;
-    }
-
-    return fahrzeug_vorhanden_;
-}
-
-void NaeherungSensor::statusUebermitteln()
-{
-    if (!status_) {
-        qWarning("%s ist nicht verfuegbar.", getTypText().c_str());
-        return;
-    }
-
-    const bool fahrzeug = fahrzeugErkennen();
-    ++anzahl_meldungen_;
-    qInfo("%s: %s", getTypText().c_str(), fahrzeug ? "Fahrzeug erkannt" : "Bereich frei");
-
-    if (schranke_ == nullptr) {
-        return;
-    }
-
-    if (fahrzeug) {
-        schranke_->oeffnenAnfordern();
-    } else {
-        schranke_->schliessenAnfordern();
-    }
+    const std::string status = "Naeherungssensor " + standort_ + ": "
+                               + (fahrzeugErkennen() ? "Fahrzeug erkannt" : "kein Fahrzeug");
+    qInfo("%s", status.c_str());
+    return status;
 }

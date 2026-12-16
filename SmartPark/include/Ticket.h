@@ -9,8 +9,8 @@ enum class TicketStatus {
     Verwendet
 };
 
-
-    class Ticket {
+// Daten eines Parkvorgangs; nur die TicketVerwaltung darf sie aendern.
+class Ticket {
     friend class TicketVerwaltung;
 
 private:
@@ -19,9 +19,13 @@ private:
     TicketStatus status_;
     std::string zugewiesener_stell_platz_;
     std::string route_;
+    std::string kennzeichen_;
+
 public:
-    // a ticket is always created for one assigned parking spot
-    explicit Ticket(const std::string& zugewiesener_stellplatz = "");
+    explicit Ticket(const std::string& zugewiesener_stellplatz = "",
+                    const std::string& kennzeichen = "",
+                    std::chrono::system_clock::time_point erstellungs_zeit
+                    = std::chrono::system_clock::now());
 
     const std::string& getQrCode() const { return qrcode_; }
     std::chrono::system_clock::time_point getErstellungsZeit() const { return erstellungs_zeit_; }
@@ -29,6 +33,7 @@ public:
     std::string getStatusText() const;
     const std::string& getZugewiesenerStellplatz() const { return zugewiesener_stell_platz_; }
     const std::string& getRoute() const { return route_; }
+    const std::string& getKennzeichen() const { return kennzeichen_; }
 };
 
 #endif // TICKET_H

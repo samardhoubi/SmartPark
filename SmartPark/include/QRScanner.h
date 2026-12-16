@@ -1,37 +1,28 @@
 #ifndef QRSCANNER_H
 #define QRSCANNER_H
 
+#include "ledfarbe.h"
+
 #include <string>
 
-class ParkhausVerwaltung;
-class PraesenzSensor;
 class Ticket;
+class TicketVerwaltung;
 
-enum class LEDFarbe {
-    Gruen,
-    Rot,
-    Gelb
-};
-
+// QR-Scanner am Bezahlautomaten der Ausfahrt: liest das Ticket und prueft es.
 class QRScanner {
 private:
     bool status_;
-    [[maybe_unused]] ParkhausVerwaltung& parkhaus_verwaltung_;
-    [[maybe_unused]] PraesenzSensor& praesenz_sensor_;
-
-    LEDFarbe led_farbe_;               // current LED colour (for tests and GUI)
-    std::string belegter_stellplatz_;  //  spot reported by the PraesenzSensor
-    std::string ticket_stellplatz_;    // spot read from the QR code
+    TicketVerwaltung& ticket_verwaltung_;
+    LEDFarbe led_farbe_;
+    std::string gelesener_qr_code_;
 
 public:
-    QRScanner(ParkhausVerwaltung& parkhaus, PraesenzSensor& praesenz_sensor);
+    explicit QRScanner(TicketVerwaltung& ticket_verwaltung);
 
     bool getStatus() const { return status_; }
     void setStatus(bool status) { status_ = status; }
     LEDFarbe getLEDFarbe() const { return led_farbe_; }
-
-    // receives the occupied spot from the PraesenzSensor (sequence diagram "Fahrzeug parkt");
-    void belegungEmpfangen(const std::string& stellplatz);
+    const std::string& getGelesenerQrCode() const { return gelesener_qr_code_; }
 
     bool QRCodeScan(const Ticket& ticket);
     bool bestaetigung();

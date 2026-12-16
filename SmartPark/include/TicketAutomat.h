@@ -4,25 +4,23 @@
 #include <string>
 #include <vector>
 
-class ParkhausVerwaltung;
 class Schranke;
 class Ticket;
 
+// Ticketautomat an der Einfahrt: druckt das Ticket und oeffnet die Schranke.
 class TicketAutomat {
 private:
     std::string standort_;
     bool status_;
-
-    ParkhausVerwaltung& parkhaus_verwaltung_;
-    [[maybe_unused]] Schranke& einfahrt_schranke_;
-    [[maybe_unused]] Schranke& ausfahrt_schranke_;
-    std::vector<const Ticket*> tickets_;
+    Schranke& einfahrt_schranke_;
+    std::vector<std::string> ausgegebene_qr_codes_;
 
 public:
-    TicketAutomat(ParkhausVerwaltung& parkhaus, Schranke& einfahrt, Schranke& ausfahrt);
+    explicit TicketAutomat(Schranke& einfahrt_schranke);
 
     bool getStatus() const { return status_; }
     void setStatus(bool status) { status_ = status; }
+    std::size_t getAnzahlAusgegeben() const { return ausgegebene_qr_codes_.size(); }
 
     bool ticketAusgabe(const Ticket& ticket);
     std::string ticketDrucken(const Ticket& ticket) const;

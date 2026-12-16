@@ -3,27 +3,24 @@
 
 #include "sensor.h"
 
-class Schranke;
+#include <string>
 
-// Fahrzeugdetektion an Ein- oder Ausfahrt (Induktionsschleife).
-// Sequenzdiagramm "Fahrzeug hereingelassen":
-//   Fahrzeug erkannt        -> Signal "oeffnen" an die Schranke
-//   Fahrzeug durchgefahren  -> Signal "schliessen" an die Schranke
-class NaeherungSensor : public Sensor
-{
+// Induktionsschleife vor einer Schranke: erkennt, ob ein Fahrzeug davor steht.
+class NaeherungSensor : public Sensor {
 private:
-    Schranke* schranke_;   // angeschlossene Schranke (nicht Besitzer)
+    std::string standort_;
+    bool fahrzeug_erkannt_;
 
 public:
-    explicit NaeherungSensor(SensorTyp typ = SensorTyp::NaeherungEinfahrt);
+    explicit NaeherungSensor(const std::string& standort);
 
-    void setSchranke(Schranke* schranke) { schranke_ = schranke; }
-    Schranke* getSchranke() const { return schranke_; }
+    const std::string& getStandort() const { return standort_; }
 
-    bool belegungErkennen() override;
-    void statusUebermitteln() override;
+    void setFahrzeugErkannt(bool erkannt) { fahrzeug_erkannt_ = erkannt; }
 
-    bool fahrzeugErkennen();
+    bool fahrzeugErkennen() const;
+    bool belegungErkennen() const override;
+    std::string statusUebermitteln() const override;
 };
 
 #endif // NAEHERUNGSSENSOR_H

@@ -1,113 +1,115 @@
-#include "parkhausverwaltung.h"
-#include "parkplatzverwaltung.h"
-#include "hub.h"
-#include "Ticket.h"
-#include "TicketAutomat.h"
-#include "TicketVerwaltung.h"
-#include "QRScanner.h"
-#include "praesenzsensor.h"
-#include "schranke.h"
-#include "zahlung.h"
-#include "zahlungsverwaltung.h"
-#include "bezahlautomat.h"
+#include "parkhaus.h"
+#include "zeitformat.h"
 
-#include <iostream>
+#include <QDebug>
+
+#include <chrono>
+#include <stdexcept>
 #include <string>
 
 namespace {
-const int ANZAHL_STELLPLAETZE = 5;
-const double PARKGEBUEHR = 5.00; // TODO: nach Parkdauer berechnen
+using Zeitpunkt = std::chrono::system_clock::time_point;
 
-void abschnitt(const std::string& titel)
+const char* const KENNZEICHEN = "B-SE 2026";
+const int FALSCHER_STELLPLATZ = 7;
+const Karte ABGELAUFENE_KARTE = {"5555 5555 5555 4444", 1, 2020, 100.0};
+const Karte GUELTIGE_KARTE = {"4111 1111 1111 1111", 12, 2099, 100.0};
+
+void abschnitt(const char* titel)
 {
-    std::cout << "\n========== " << titel << " ==========" << std::endl;
+    qInfo("\n========== %s ==========", titel);
+}
+
+void hubAnzeigen(const Parkhaus& parkhaus)
+{
+    qInfo("Anzeigetafel: %s", parkhaus.getVerwaltung().getHub().getAnzeigeText().c_str());
+}
+
+const Ticket& einfahren(Parkhaus& parkhaus, Zeitpunkt zeit)
+{
+    abschnitt("Einfahrt");
+    parkhaus.getEinfahrtSensor().setFahrzeugErkannt(true);
+    parkhaus.getEinfahrtKamera().fahrzeugErfassen(KENNZEICHEN);
+    const Ticket& ticket = parkhaus.getVerwaltung().einfahrtAnfordern(zeit);
+    parkhaus.getEinfahrtSensor().setFahrzeugErkannt(false);
+    parkhaus.getEinfahrtKamera().fahrzeugEntfernt();
+    parkhaus.getVerwaltung().einfahrtAbschliessen();
+    hubAnzeigen(parkhaus);
+    return ticket;
+}
+
+void parken(Parkhaus& parkhaus, int stellplatz, Zeitpunkt zeit)
+{
+    parkhaus.getPraesenzSensor(stellplatz).setIsPresent(true);
+    parkhaus.getStellplatzKamera(stellplatz).fahrzeugErfassen(KENNZEICHEN);
+    const ParkErgebnis ergebnis = parkhaus.getVerwaltung().fahrzeugGeparkt(stellplatz, zeit);
+    qInfo("Stellplatz %d: %s, LED %s", stellplatz,
+          ergebnis == ParkErgebnis::Korrekt ? "richtig geparkt" : "FALSCH geparkt",
+          ledFarbeText(parkhaus.getPraesenzSensor(stellplatz).getLEDFarbe()).c_str());
+}
+
+void wegfahren(Parkhaus& parkhaus, int stellplatz)
+{
+    parkhaus.getPraesenzSensor(stellplatz).setIsPresent(false);
+    parkhaus.getStellplatzKamera(stellplatz).fahrzeugEntfernt();
+    parkhaus.getVerwaltung().fahrzeugAusgeparkt(stellplatz);
+}
+
+void ausfahren(Parkhaus& parkhaus, const Ticket& ticket, Zeitpunkt zeit)
+{
+    abschnitt("Ausfahrt");
+    ParkhausVerwaltung& verwaltung = parkhaus.getVerwaltung();
+    parkhaus.getAusfahrtSensor().setFahrzeugErkannt(true);
+    parkhaus.getAusfahrtKamera().fahrzeugErfassen(KENNZEICHEN);
+    const double betrag = verwaltung.ausfahrtTicketPruefen(ticket, zeit);
+    qInfo("Zu zahlen: %.2f EUR", betrag);
+
+    for (const Karte& karte : {ABGELAUFENE_KARTE, GUELTIGE_KARTE}) {
+        const ZahlungsErgebnis ergebnis = verwaltung.ausfahrtBezahlen(Zahlungsmethode::Kreditkarte, karte);
+        qInfo("Karte %02d/%d: %s", karte.ablauf_monat, karte.ablauf_jahr, Zahlung::ergebnisText(ergebnis).c_str());
+    }
+    parkhaus.getAusfahrtSensor().setFahrzeugErkannt(false);
+    parkhaus.getAusfahrtKamera().fahrzeugEntfernt();
+    verwaltung.ausfahrtAbschliessen();
+    hubAnzeigen(parkhaus);
+}
+
+void berichteAusgeben(const Parkhaus& parkhaus)
+{
+    abschnitt("Berichte");
+    for (const Bericht& bericht : parkhaus.getVerwaltung().getBerichtVerwaltung().getBerichte()) {
+        qInfo("%s [%s] %s", bericht.getDatum().c_str(), bericht.getFehlerTyp().c_str(),
+              bericht.getBeschreibung().c_str());
+    }
 }
 }
 
 int main()
 {
-    std::cout << "SmartPark started." << std::endl;
+    const auto einfahrt_zeit = std::chrono::system_clock::now() - std::chrono::hours(2) - std::chrono::minutes(15);
+    const auto ausfahrt_zeit = std::chrono::system_clock::now();
 
-    // ---- System aufbauen ----
-    abschnitt("System starten");
+    try {
+        Parkhaus parkhaus("SmartPark BHT", "Luxemburger Strasse 10, 13353 Berlin");
+        qInfo("%s", parkhaus.zustandsuebersicht().c_str());
+        hubAnzeigen(parkhaus);
 
-    ParkhausVerwaltung parkhausVerwaltung;
-    for (int i = 0; i < ANZAHL_STELLPLAETZE; ++i) {
-        parkhausVerwaltung.increaseAnzahl();
+        const Ticket& ticket = einfahren(parkhaus, einfahrt_zeit);
+        const int reserviert = std::stoi(ticket.getZugewiesenerStellplatz());
+
+        abschnitt("Parken");
+        parken(parkhaus, FALSCHER_STELLPLATZ, einfahrt_zeit);
+        wegfahren(parkhaus, FALSCHER_STELLPLATZ);
+        parken(parkhaus, reserviert, einfahrt_zeit);
+        wegfahren(parkhaus, reserviert);
+
+        ausfahren(parkhaus, ticket, ausfahrt_zeit);
+        berichteAusgeben(parkhaus);
+        abschnitt("Zustand am Ende");
+        qInfo("%s", parkhaus.zustandsuebersicht().c_str());
+    } catch (const std::exception& fehler) {
+        qWarning("Szenario abgebrochen: %s", fehler.what());
+        return 1;
     }
-
-    ParkplatzVerwaltung parkplatzVerwaltung;
-    HUB hub;
-    hub.aktualisieren();
-
-    Schranke einfahrtSchranke;
-    Schranke ausfahrtSchranke;
-    PraesenzSensor praesenzSensor;
-
-    TicketVerwaltung ticketVerwaltung(parkhausVerwaltung);
-    TicketAutomat ticketAutomat(parkhausVerwaltung, einfahrtSchranke, ausfahrtSchranke);
-    QRScanner qrScanner(parkhausVerwaltung, praesenzSensor);
-
-    ZahlungsVerwaltung zahlungsVerwaltung;
-    Bezahlautomat bezahlautomat(&zahlungsVerwaltung, &ausfahrtSchranke);
-
-    parkhausVerwaltung.updateState();
-
-    // ---- Einfahrt: Ticket ist kostenlos, bezahlt wird erst bei der Ausfahrt ----
-    abschnitt("Einfahrt (Ticket kostenlos)");
-
-    if (!parkhausVerwaltung.hasFreeSpot()) {
-        parkhausVerwaltung.warnMeldungen();
-        return 0;
-    }
-
-    const int stellplatz = parkplatzVerwaltung.stellplatzZuweisen();
-    ticketVerwaltung.setZielPunkt(std::to_string(stellplatz));
-    const Ticket& ticket = ticketVerwaltung.TicketErstellen();
-    ticketAutomat.ticketAusgabe(ticket);
-    parkhausVerwaltung.decreaseAnzahl();
-
-    einfahrtSchranke.oeffnen();
-    std::cout << "Einfahrtsschranke geoeffnet." << std::endl;
-    einfahrtSchranke.schliessen();
-    std::cout << "Einfahrtsschranke geschlossen." << std::endl;
-
-    parkhausVerwaltung.updateState();
-
-    // ---- Parken ----
-    abschnitt("Parken");
-
-    std::cout << "Fahrzeug faehrt zum Stellplatz und parkt." << std::endl;
-    qrScanner.belegungEmpfangen(ticket.getZugewiesenerStellplatz());
-    qrScanner.QRCodeScan(ticket);
-    qrScanner.bestaetigung();
-    ticketVerwaltung.TicketStatusPrufen(ticket.getQrCode());
-
-    // ---- Ausfahrt: Fehlerfall, Zahlung wird abgelehnt ----
-    abschnitt("Ausfahrt - Fehlerfall: Zahlung ohne Zahlungsmethode");
-
-    Zahlung ungueltigeZahlung(PARKGEBUEHR, "");
-    bezahlautomat.kartenzahlungNFCVerarbeiten();
-    bezahlautomat.zahlungsbestaetigungSchicken(&ungueltigeZahlung);
-
-    // ---- Ausfahrt: erfolgreiche Zahlung ----
-    abschnitt("Ausfahrt - Zahlung per NFC");
-
-    Zahlung zahlung(PARKGEBUEHR, "NFC");
-    std::cout << "Zu zahlender Betrag: " << PARKGEBUEHR << " EUR" << std::endl;
-    bezahlautomat.kartenzahlungNFCVerarbeiten();
-
-    if (bezahlautomat.zahlungsbestaetigungSchicken(&zahlung)) {
-        ticketVerwaltung.ticketEntwerten(ticket.getQrCode());
-        parkplatzVerwaltung.stellplatzFreigeben();
-        parkhausVerwaltung.increaseAnzahl();
-
-        ausfahrtSchranke.schliessen();
-        std::cout << "Ausfahrtsschranke geschlossen." << std::endl;
-    }
-
-    parkhausVerwaltung.updateState();
-
-    abschnitt("SmartPark beendet");
     return 0;
 }
