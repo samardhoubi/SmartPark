@@ -25,7 +25,12 @@
 #include <QMessageBox>
 #include <QDir>
 #include <QDebug>
-#include <QTimer>
+#include <QCheckBox>
+#include <QDialog>
+#include <QGridLayout>
+#include <QScrollArea>
+#include <QTabWidget>
+
 namespace {
 
 // Leitet qInfo()/qWarning() der Fachklassen zusaetzlich in das Protokollfenster um.
@@ -44,7 +49,6 @@ void protokollHandler(QtMsgType typ, const QMessageLogContext& kontext, const QS
 
 const int LED_GROESSE = 48;
 const double PARKGEBUEHR = 5.00;            // TODO: nach Parkdauer berechnen
-const int SCHRANKE_OFFEN_MS = 3000;         // so lange bleibt die Ausfahrtsschranke offen
 
 QString ledStil(const QString& farbe)
 {
@@ -61,7 +65,7 @@ ParkhausFenster::ParkhausFenster()
     parkplatz_verwaltung_(),
     bericht_verwaltung_(),
     einfahrt_schranke_(),
-    ausfahrt_schranke_(),
+    ausfahrt_schranke_(SchrankenTyp::Ausfahrt),
     zahlungs_verwaltung_(),
     bezahlautomat_(&zahlungs_verwaltung_, &ausfahrt_schranke_),
     ticket_verwaltung_(parkhaus_verwaltung_),
@@ -98,9 +102,15 @@ ParkhausFenster::ParkhausFenster()
     auto* zentral = new QWidget();
     auto* layout = new QVBoxLayout(zentral);
     layout->addLayout(oben, 1);
-    layout->addWidget(protokollBereichErstellen());
-    layout->addWidget(berichtBereichErstellen());
-    setCentralWidget(zentral);
+    layout->addWidget(sensorBereichErstellen());
+    auto* tabs = new QTabWidget();
+    tabs->addTab(protokollBereichErstellen(), "Protokoll");
+    tabs->addTab(berichtBereichErstellen(), "Berichte");
+    layout->addWidget(tabs);
+    auto* scroll = new QScrollArea();
+    scroll->setWidgetResizable(true);
+    scroll->setWidget(zentral);
+    setCentralWidget(scroll);
     setWindowTitle("SmartPark - Einfahrt, Parken und Ausfahrt");
 
     protokoll_ausgabe = [this](const QString& text) { protokoll_->appendPlainText(text); };
@@ -108,7 +118,7 @@ ParkhausFenster::ParkhausFenster()
 
     freieStellplaetzeAnzeigen();
     ledAnzeigen(LEDFarbe::Gruen);
-    ausfahrtSchrankeAnzeigen(false);
+    sensorAnzeigenAktualisieren();
 }
 
 ParkhausFenster::~ParkhausFenster()
@@ -265,16 +275,24 @@ QWidget* ParkhausFenster::ausfahrtBereichErstellen()
 
 void ParkhausFenster::ticketZiehen()
 {
+    if (!einfahrt_sensor_.getStatus() || !einfahrt_sensor_.fahrzeugErkennen()
+        || einfahrt_schranke_.istOffen()) return;
     if (!parkhaus_verwaltung_.hasFreeSpot()) {
         QMessageBox::warning(this, "Parkhaus voll", "Es sind keine Stellplaetze mehr frei.");
         return;
     }
 
     const int stellplatz = parkplatz_verwaltung_.stellplatzZuweisen();
+    if (stellplatz < 1) return;
     ticket_verwaltung_.setZielPunkt(std::to_string(stellplatz));
     try {
         const Ticket& ticket = ticket_verwaltung_.TicketErstellen();
-        ticket_automat_.ticketAusgabe(ticket);
+        if (!ticket_automat_.ticketAusgabe(ticket)) {
+            parkplatz_verwaltung_.stellplatzFreigeben(stellplatz);
+            return;
+        }
+        einfahrt_schranke_.freigabeErteilen();
+        einfahrt_schranke_.oeffnenAnfordern();
         parkhaus_verwaltung_.decreaseAnzahl();
 
         tickets_.push_back(&ticket);
@@ -284,6 +302,7 @@ void ParkhausFenster::ticketZiehen()
         stellplatz_auswahl_->setValue(stellplatz);
         freieStellplaetzeAnzeigen();
     } catch (const std::runtime_error& fehler) {
+        parkplatz_verwaltung_.stellplatzFreigeben(stellplatz);
         QMessageBox::critical(this, "Kein Ticket", fehler.what());
     }
 }
@@ -293,17 +312,23 @@ void ParkhausFenster::fahrzeugParkt()
     const Ticket& ticket = ausgewaehltesTicket();
     const int stellplatz = stellplatz_auswahl_->value();
 
+    if (ticket.getStatus() != TicketStatus::Gueltig) {
+        scanner_meldung_->setText("Ticket bereits entwertet.");
+        return;
+    }
+    if (!sensoren_[stellplatz - 1].getStatus() || sensoren_[stellplatz - 1].belegungErkennen()) {
+        scanner_meldung_->setText("Stellplatz belegt oder Sensor ausgefallen.");
+        return;
+    }
+
     // Faehrt das Fahrzeug von einem anderen Platz weg (Umparken), wird dieser wieder frei.
     const auto alte_position = fahrzeug_position_.find(ticket.getQrCode());
     if (alte_position != fahrzeug_position_.end() && alte_position->second != stellplatz) {
         fahrzeugEntfernen(alte_position->second);
     }
 
-    // Stellvertretend fuer PraesenzSensor::SignalUndInfosSenden() (noch nicht implementiert)
-    qr_scanner_[stellplatz - 1]->belegungEmpfangen(std::to_string(stellplatz));
-
     fahrzeug_position_[ticket.getQrCode()] = stellplatz;
-    grundriss_->belegungSetzen(stellplatz, true);
+    sensoren_[stellplatz - 1].setBelegt(true);
     ebeneAnzeigen(RoutenPlanung::ebeneVonStellplatz(std::to_string(stellplatz)));
     ledAnzeigen(qr_scanner_[stellplatz - 1]->getLEDFarbe());
     scanner_meldung_->setText(QString("Fahrzeug steht auf Stellplatz %1.\nBitte QR-Code scannen.")
@@ -324,6 +349,7 @@ void ParkhausFenster::qrCodeScannen()
     const bool bestaetigt = scanner.QRCodeScan(ticket) && scanner.bestaetigung();
 
     ledAnzeigen(scanner.getLEDFarbe());
+    sensorAnzeigenAktualisieren();
     if (bestaetigt) {
         scanner_meldung_->setText("Stellplatz bestaetigt. Gute Fahrt!");
     } else {
@@ -393,12 +419,13 @@ void ParkhausFenster::freieStellplaetzeAnzeigen()
     });
     const int frei = RoutenPlanung::getAnzahlStellplaetze() - static_cast<int>(gueltige_tickets);
     frei_anzeige_->setText(QString("Freie Stellplaetze: %1").arg(frei));
-    ticket_button_->setEnabled(frei > 0);
+    sensorAnzeigenAktualisieren();
 }
 
 void ParkhausFenster::fahrzeugEntfernen(int stellplatz)
 {
-    grundriss_->belegungSetzen(stellplatz, false);
+    sensoren_[stellplatz - 1].setBelegt(false);
+    ledAnzeigen(LEDFarbe::Gruen);
 }
 
 void ParkhausFenster::ausfahrtSchrankeAnzeigen(bool offen)
@@ -413,6 +440,8 @@ void ParkhausFenster::ausfahrtSchrankeAnzeigen(bool offen)
 
 void ParkhausFenster::bezahlen()
 {
+    if (!ausfahrt_sensor_.getStatus() || !ausfahrt_sensor_.fahrzeugErkennen()
+        || ausfahrt_schranke_.istOffen()) return;
     const int index = ausfahrt_ticket_auswahl_->currentIndex();
     if (index < 0 || index >= static_cast<int>(tickets_.size())) {
         ausfahrt_meldung_->setText("Bitte zuerst ein Ticket ziehen.");
@@ -426,8 +455,8 @@ void ParkhausFenster::bezahlen()
     }
 
     const std::string methode = zahlungsmethode_auswahl_->currentIndex() == 0
-        ? ""
-        : zahlungsmethode_auswahl_->currentText().toStdString();
+                                    ? ""
+                                    : zahlungsmethode_auswahl_->currentText().toStdString();
 
     zahlungen_.emplace_back(PARKGEBUEHR, methode);
     bezahlautomat_.kartenzahlungNFCVerarbeiten();
@@ -436,6 +465,10 @@ void ParkhausFenster::bezahlen()
         ausfahrt_meldung_->setText("Zahlung abgelehnt.\nBitte eine Zahlungsmethode waehlen.");
         return;
     }
+
+    // Der Bezahlautomat kann die Schranke bereits direkt geoeffnet haben.
+    ausfahrt_schranke_.freigabeErteilen();
+    if (!ausfahrt_schranke_.istOffen()) ausfahrt_schranke_.oeffnenAnfordern();
 
     // Ticket entwerten und Stellplatz wieder freigeben
     ticket_verwaltung_.ticketEntwerten(ticket.getQrCode());
@@ -449,17 +482,13 @@ void ParkhausFenster::bezahlen()
     }
 
     freieStellplaetzeAnzeigen();
-    ausfahrtSchrankeAnzeigen(true);
+    sensorAnzeigenAktualisieren();
     ausfahrt_meldung_->setText(QString("Zahlung bestaetigt (%1 EUR).\nGute Fahrt!")
                                    .arg(PARKGEBUEHR, 0, 'f', 2));
 
-    // Die Schranke schliesst nach kurzer Zeit wieder automatisch
-    QTimer::singleShot(SCHRANKE_OFFEN_MS, this, [this]() {
-        ausfahrt_schranke_.schliessen();
-        ausfahrtSchrankeAnzeigen(false);
-        ausfahrt_meldung_->setText("Warte auf Fahrzeug.");
-    });
+    // Schliessen erst, wenn die Induktionsschleife wieder frei ist.
 }
+
 void ParkhausFenster::berichtErstellen()
 {
     bool ok;
@@ -523,4 +552,133 @@ void ParkhausFenster::berichtAnzeigen()
 
     datei.close();
 
+}
+
+// Messwerte und Bedienelemente der Simulation
+QWidget* ParkhausFenster::sensorBereichErstellen()
+{
+    auto* bereich = new QWidget();
+    auto* layout = new QVBoxLayout(bereich);
+    layout->setContentsMargins(0, 0, 0, 0);
+    auto* spuren = new QHBoxLayout();
+    layout->addLayout(spuren);
+
+    auto spurErstellen = [this, spuren](const QString& titel, NaeherungSensor& sensor,
+                                        Schranke& schranke, QLabel*& messwert,
+                                        QLabel*& motor, QLabel*& winkel, QLabel*& freigabe,
+                                        QLabel*& bewegungen, QLabel* status) {
+        auto* gruppe = new QGroupBox(titel);
+        spuren->addWidget(gruppe);
+        auto* g = new QGridLayout(gruppe);
+        auto* fahrzeug = new QCheckBox("Fahrzeug im Bereich");
+        auto* ausfall = new QCheckBox("Sensorausfall");
+        fahrzeug->setToolTip("Bei Ankunft markieren und nach der Durchfahrt wieder abwaehlen.");
+        g->addWidget(fahrzeug, 0, 0);
+        g->addWidget(ausfall, 0, 1);
+        g->addWidget(messwert = new QLabel(), 1, 0);
+        g->addWidget(freigabe = new QLabel(), 1, 1);
+        g->addWidget(motor = new QLabel(), 2, 0);
+        g->addWidget(bewegungen = new QLabel(), 2, 1);
+        g->addWidget(winkel = new QLabel(), 3, 0);
+        if (status) g->addWidget(status, 3, 1);
+
+        // Der Empfaenger wertet nur gueltige Freimeldungen aus.
+        sensor.setEmpfaenger([this, &schranke, titel](bool aktiv, bool belegt) {
+            if (aktiv && !belegt) {
+                if (schranke.istOffen()) schranke.schliessenAnfordern();
+                if (!schranke.istOffen()) schranke.freigabeEntziehen();
+                if (&schranke == &ausfahrt_schranke_ && !schranke.istOffen())
+                    ausfahrt_meldung_->setText("Warte auf Fahrzeug.");
+            }
+            qInfo().noquote() << titel << (aktiv ? (belegt ? "belegt" : "frei") : "Ausfall");
+            sensorAnzeigenAktualisieren();
+        });
+        connect(fahrzeug, &QCheckBox::toggled, this, [&sensor](bool belegt) {
+            sensor.setBelegt(belegt);
+        });
+        connect(ausfall, &QCheckBox::toggled, this, [&sensor](bool defekt) {
+            sensor.setStatus(!defekt);
+        });
+    };
+
+    einfahrt_status_anzeige_ = new QLabel();
+    spurErstellen("Einfahrt | Ticketautomat", einfahrt_sensor_, einfahrt_schranke_,
+                  einfahrt_sensor_anzeige_, einfahrt_motor_anzeige_, einfahrt_winkel_anzeige_,
+                  einfahrt_freigabe_anzeige_, einfahrt_bewegungen_anzeige_, einfahrt_status_anzeige_);
+    // Der Status der Ausfahrt steht bereits direkt am Bezahlautomaten.
+    spurErstellen("Ausfahrt | Bezahlautomat", ausfahrt_sensor_, ausfahrt_schranke_,
+                  ausfahrt_sensor_anzeige_, ausfahrt_motor_anzeige_, ausfahrt_winkel_anzeige_,
+                  ausfahrt_freigabe_anzeige_, ausfahrt_bewegungen_anzeige_, nullptr);
+
+    auto* anzeigen = new QPushButton("Alle Stellplatzsensoren und LEDs anzeigen");
+    layout->addWidget(anzeigen);
+    auto* dialog = new QDialog(this);
+    dialog->setWindowTitle("Praesenzsensoren | 0 = frei, 1 = belegt");
+    auto* raster = new QGridLayout(dialog);
+    std::map<int, int> zeilen;
+    for (int platz = 1; platz <= int(sensoren_.size()); ++platz) {
+        const int ebene = RoutenPlanung::ebeneVonStellplatz(std::to_string(platz));
+        if (zeilen[ebene] == 0)
+            raster->addWidget(new QLabel(QString("<b>Ebene %1</b>").arg(ebene)), 0, ebene);
+        auto* label = new QLabel();
+        label->setMinimumWidth(210);
+        raster->addWidget(label, ++zeilen[ebene], ebene);
+        praesenz_anzeigen_.push_back(label);
+        sensoren_[platz - 1].setEmpfaenger([this, platz](bool aktiv, bool belegt) {
+            if (aktiv) {
+                grundriss_->belegungSetzen(platz, belegt);
+                auto& scanner = *qr_scanner_[platz - 1];
+                if (belegt) scanner.belegungEmpfangen(std::to_string(platz));
+                else scanner.LEDLeuchtet(LEDFarbe::Gruen);
+            }
+            sensorAnzeigenAktualisieren();
+        });
+    }
+    connect(anzeigen, &QPushButton::clicked, this, [dialog]() {
+        dialog->show();
+        dialog->raise();
+        dialog->activateWindow();
+    });
+    return bereich;
+}
+
+void ParkhausFenster::sensorAnzeigenAktualisieren()
+{
+    auto anzeigen = [](NaeherungSensor& sensor, const Schranke& schranke,
+                       QLabel* wert, QLabel* motor, QLabel* winkel,
+                       QLabel* freigabe, QLabel* bewegungen) {
+        const QString zustand = !sensor.getStatus() ? "Ausfall" :
+                                    sensor.fahrzeugErkennen() ? "1 (belegt)" : "0 (frei)";
+        wert->setText("Schleife: " + zustand);
+        motor->setText("Letzte Richtung: " + QString::fromStdString(schranke.getMotorText()));
+        winkel->setText(QString("Winkel: %1 Grad").arg(schranke.getWinkel()));
+        freigabe->setText(QString("Freigabe: %1").arg(int(schranke.hatFreigabe())));
+        bewegungen->setText(QString("Bewegungen: %1").arg(schranke.getAnzahlBewegungen()));
+    };
+    anzeigen(einfahrt_sensor_, einfahrt_schranke_, einfahrt_sensor_anzeige_,
+             einfahrt_motor_anzeige_, einfahrt_winkel_anzeige_, einfahrt_freigabe_anzeige_,
+             einfahrt_bewegungen_anzeige_);
+    anzeigen(ausfahrt_sensor_, ausfahrt_schranke_, ausfahrt_sensor_anzeige_,
+             ausfahrt_motor_anzeige_, ausfahrt_winkel_anzeige_, ausfahrt_freigabe_anzeige_,
+             ausfahrt_bewegungen_anzeige_);
+    einfahrt_status_anzeige_->setText(einfahrt_schranke_.istOffen() ? "Schranke: OFFEN" : "Schranke: ZU");
+    ausfahrtSchrankeAnzeigen(ausfahrt_schranke_.istOffen());
+
+    ticket_button_->setEnabled(einfahrt_sensor_.getStatus() && einfahrt_sensor_.fahrzeugErkennen()
+                               && !einfahrt_schranke_.istOffen() && parkhaus_verwaltung_.hasFreeSpot());
+    bezahlen_button_->setEnabled(ausfahrt_sensor_.getStatus() && ausfahrt_sensor_.fahrzeugErkennen()
+                                 && !ausfahrt_schranke_.istOffen() && !tickets_.empty());
+
+    for (std::size_t i = 0; i < praesenz_anzeigen_.size(); ++i) {
+        auto& sensor = sensoren_[i];
+        const bool aktiv = sensor.getStatus();
+        const bool belegt = sensor.belegungErkennen();
+        const QString wert = !aktiv ? "Ausfall" : belegt ? "1 belegt" : "0 frei";
+        const auto led = qr_scanner_[i]->getLEDFarbe();
+        const QString farbe = led == LEDFarbe::Gruen ? "Gruen" : led == LEDFarbe::Gelb ? "Gelb" : "Rot";
+        auto* label = praesenz_anzeigen_[i];
+        label->setText(QString("P%1    %2    LED: %3").arg(int(i + 1), 2, 10, QChar('0')).arg(wert, farbe));
+        label->setStyleSheet(QString("padding: 4px; color: #162536; background: %1;")
+                                 .arg(!aktiv ? "#ffd0cc" : belegt ? "#ffe5ad" : "#cef3e5"));
+    }
 }

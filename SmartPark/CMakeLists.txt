@@ -81,4 +81,5 @@ smartpark_test(tst_routenplanung)
 smartpark_test(tst_ticketverwaltung)
 smartpark_test(tst_ticketautomat)
 smartpark_test(tst_qrscanner)
-
+smartpark_test(tst_sensor)
+smartpark_test(tst_schranke)
