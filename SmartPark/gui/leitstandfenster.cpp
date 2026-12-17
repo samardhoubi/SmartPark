@@ -97,20 +97,20 @@ QPushButton* knopf(const QString& text, QWidget& empfaenger, const std::function
 
 LeitstandFenster::LeitstandFenster()
     : QMainWindow(),
-      betrieb_(),
-      zufahrt_fenster_(),
-      grundriss_(new GrundrissWidget(betrieb_.getParkhaus())),
-      ebenen_auswahl_(new QButtonGroup(this)),
-      hub_anzeige_(new QLabel()),
-      uhr_anzeige_(new QLabel()),
-      statistik_anzeige_(new QLabel()),
-      fahrzeug_tabelle_(new QTableWidget(0, ANZAHL_SPALTEN)),
-      stellplatz_auswahl_(new QSpinBox()),
-      protokoll_(new QPlainTextEdit()),
-      berichte_(new QPlainTextEdit()),
-      fehler_beschreibung_(new QLineEdit()),
-      stellplatz_info_(new QLabel()),
-      ausgewaehlter_stellplatz_(GrundrissWidget::KEIN_STELLPLATZ)
+    betrieb_(),
+    zufahrt_fenster_(),
+    grundriss_(new GrundrissWidget(betrieb_.getParkhaus())),
+    ebenen_auswahl_(new QButtonGroup(this)),
+    hub_anzeige_(new QLabel()),
+    uhr_anzeige_(new QLabel()),
+    statistik_anzeige_(new QLabel()),
+    fahrzeug_tabelle_(new QTableWidget(0, ANZAHL_SPALTEN)),
+    stellplatz_auswahl_(new QSpinBox()),
+    protokoll_(new QPlainTextEdit()),
+    berichte_(new QPlainTextEdit()),
+    fehler_beschreibung_(new QLineEdit()),
+    stellplatz_info_(new QLabel()),
+    ausgewaehlter_stellplatz_(GrundrissWidget::KEIN_STELLPLATZ)
 {
     betrieb_.bestandEinlesen();
     zufahrt_fenster_ = std::make_unique<ZufahrtFenster>(betrieb_);
@@ -331,7 +331,7 @@ void LeitstandFenster::routeAnzeigen(const Fahrzeug& fahrzeug)
     }
     try {
         const Ticket& ticket = betrieb_.getParkhaus().getVerwaltung().getTicketVerwaltung()
-                                   .ticketZuQrCode(fahrzeug.qr_code.toStdString());
+        .ticketZuQrCode(fahrzeug.qr_code.toStdString());
         RoutenPlanung planung(ticket);
         if (planung.routeBerechnen()) {
             grundriss_->routeSetzen(planung.getPfad());
@@ -348,21 +348,73 @@ void LeitstandFenster::fahrzeugGewaehlt()
 {
     const QString kennzeichen = gewaehltesKennzeichen();
     const auto gefunden = betrieb_.getFahrzeuge().find(kennzeichen);
+
     if (gefunden == betrieb_.getFahrzeuge().end()) {
         grundriss_->routeLoeschen();
         return;
     }
+
     const Fahrzeug& fahrzeug = gefunden->second;
+
     if (fahrzeug.ziel_stellplatz != Parkbetrieb::KEIN_STELLPLATZ) {
         stellplatz_auswahl_->setValue(fahrzeug.ziel_stellplatz);
     }
-    routeAnzeigen(fahrzeug);
-    const int stellplatz = fahrzeug.stellplatz != Parkbetrieb::KEIN_STELLPLATZ ? fahrzeug.stellplatz
-                                                                                : fahrzeug.ziel_stellplatz;
+
+    // Wenn das Fahrzeug zur Ausfahrt faehrt:
+    // die gespeicherte Route zum Ausgang anzeigen.
+    if (fahrzeug.ort == FahrzeugOrt::WartetAufAusfahrt
+        || fahrzeug.ort == FahrzeugOrt::AnAusfahrt) {
+
+        if (ausfahrt_start_plaetze_.contains(kennzeichen)
+            && !fahrzeug.qr_code.isEmpty()) {
+
+            try {
+                const Ticket& ticket =
+                    betrieb_.getParkhaus().getVerwaltung().getTicketVerwaltung()
+                        .ticketZuQrCode(fahrzeug.qr_code.toStdString());
+
+                RoutenPlanung planung(ticket);
+
+                if (planung.routeZurAusfahrtBerechnen(
+                        ausfahrt_start_plaetze_.value(kennzeichen))) {
+
+                    grundriss_->routeSetzen(planung.getPfad());
+
+                    const int ziel_ebene = planung.getPfad().back().ebene;
+                    grundriss_->ebeneSetzen(ziel_ebene);
+                    ebenen_auswahl_->button(ziel_ebene)->setChecked(true);
+                } else {
+                    grundriss_->routeLoeschen();
+                }
+
+            } catch (const std::out_of_range& fehler) {
+                qWarning("Keine Ausfahrtsroute: %s", fehler.what());
+                grundriss_->routeLoeschen();
+            }
+
+        } else {
+            grundriss_->routeLoeschen();
+        }
+
+    } else {
+        // Normale Route: Einfahrt -> Stellplatz
+        routeAnzeigen(fahrzeug);
+    }
+
+    const int stellplatz =
+        fahrzeug.stellplatz != Parkbetrieb::KEIN_STELLPLATZ
+            ? fahrzeug.stellplatz
+            : fahrzeug.ziel_stellplatz;
+
     if (stellplatz != Parkbetrieb::KEIN_STELLPLATZ) {
         ausgewaehlter_stellplatz_ = stellplatz;
         grundriss_->auswahlSetzen(stellplatz);
-        ebeneGewaehlt(GrundrissWidget::ebeneVon(stellplatz));
+
+        if (fahrzeug.ort != FahrzeugOrt::WartetAufAusfahrt
+            && fahrzeug.ort != FahrzeugOrt::AnAusfahrt) {
+            ebeneGewaehlt(GrundrissWidget::ebeneVon(stellplatz));
+        }
+
         stellplatzInfoAnzeigen();
     }
 }
@@ -446,13 +498,57 @@ void LeitstandFenster::einparken()
 
 void LeitstandFenster::ausparken()
 {
-    betrieb_.ausparken(gewaehltesKennzeichen());
-}
+    const QString kennzeichen = gewaehltesKennzeichen();
 
+    if (betrieb_.ausparken(kennzeichen)) {
+        ausfahrt_start_plaetze_.remove(kennzeichen);
+        grundriss_->routeLoeschen();
+    }
+}
 void LeitstandFenster::zurAusfahrt()
 {
-    if (betrieb_.zurAusfahrtFahren(gewaehltesKennzeichen())) {
-        grundriss_->routeLoeschen();
+    const QString kennzeichen = gewaehltesKennzeichen();
+
+    const auto gefunden = betrieb_.getFahrzeuge().find(kennzeichen);
+
+    if (gefunden == betrieb_.getFahrzeuge().end()) {
+        return;
+    }
+
+    const Fahrzeug& fahrzeug = gefunden->second;
+
+    const int start_stellplatz = fahrzeug.stellplatz;
+
+    if (start_stellplatz == Parkbetrieb::KEIN_STELLPLATZ
+        || fahrzeug.qr_code.isEmpty()) {
+        return;
+    }
+
+    try {
+        const Ticket& ticket =
+            betrieb_.getParkhaus().getVerwaltung().getTicketVerwaltung()
+                .ticketZuQrCode(fahrzeug.qr_code.toStdString());
+
+        RoutenPlanung planung(ticket);
+
+        if (!planung.routeZurAusfahrtBerechnen(start_stellplatz)) {
+            return;
+        }
+
+        const auto pfad = planung.getPfad();
+
+        if (betrieb_.zurAusfahrtFahren(kennzeichen)) {
+            ausfahrt_start_plaetze_.insert(kennzeichen, start_stellplatz);
+
+            grundriss_->routeSetzen(pfad);
+
+            const int ziel_ebene = pfad.back().ebene;
+            grundriss_->ebeneSetzen(ziel_ebene);
+            ebenen_auswahl_->button(ziel_ebene)->setChecked(true);
+        }
+
+    } catch (const std::out_of_range& fehler) {
+        qWarning("Keine Ausfahrtsroute: %s", fehler.what());
     }
 }
 

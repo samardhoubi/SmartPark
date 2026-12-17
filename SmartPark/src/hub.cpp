@@ -5,8 +5,8 @@
 
 HUB::HUB(const ParkhausVerwaltung& parkhaus_verwaltung)
     : aktiv_(false),
-      parkhaus_verwaltung_(parkhaus_verwaltung),
-      anzeige_text_("")
+    parkhaus_verwaltung_(parkhaus_verwaltung),
+    anzeige_text_("")
 {
 }
 

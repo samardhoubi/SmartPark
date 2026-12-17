@@ -9,15 +9,15 @@
 
 ParkhausVerwaltung::ParkhausVerwaltung(Parkhaus& parkhaus, int anzahl_stellplaetze)
     : parkhaus_(parkhaus),
-      anzahl_freie_plaetze_(anzahl_stellplaetze),
-      ticket_verwaltung_(),
-      parkplatz_verwaltung_(anzahl_stellplaetze),
-      zahlungs_verwaltung_(),
-      bericht_verwaltung_(),
-      hub_(*this),
-      ausfahrt_qr_code_(""),
-      ausfahrt_betrag_(0.0),
-      ausfahrt_zeit_()
+    anzahl_freie_plaetze_(anzahl_stellplaetze),
+    ticket_verwaltung_(),
+    parkplatz_verwaltung_(anzahl_stellplaetze),
+    zahlungs_verwaltung_(),
+    bericht_verwaltung_(),
+    hub_(*this),
+    ausfahrt_qr_code_(""),
+    ausfahrt_betrag_(0.0),
+    ausfahrt_zeit_()
 {
     updateState();
 }
@@ -79,6 +79,7 @@ const Ticket& ParkhausVerwaltung::einfahrtAnfordern(Zeitpunkt zeitpunkt, int wun
     return ticket;
 }
 
+// Schliesst erst, wenn beide Schleifen frei sind (Referenzdiagramm 11.2).
 bool ParkhausVerwaltung::einfahrtAbschliessen()
 {
     if (parkhaus_.getEinfahrtSensor().fahrzeugErkennen() || parkhaus_.getEinfahrtSchliessSensor().fahrzeugErkennen()) {
@@ -142,9 +143,9 @@ ParkErgebnis ParkhausVerwaltung::fahrzeugGeparkt(int stellplatz, Zeitpunkt zeitp
 
     sensor.alarmAusloesen();
     const std::string soll = ergebnis == ParkErgebnis::FalscherStellplatz
-        ? "reserviert ist Stellplatz "
-              + std::to_string(parkplatz_verwaltung_.reservierterStellplatz(kennzeichen))
-        : "ohne Reservierung";
+                                 ? "reserviert ist Stellplatz "
+                                       + std::to_string(parkplatz_verwaltung_.reservierterStellplatz(kennzeichen))
+                                 : "ohne Reservierung";
     berichtAnlegen("Falschparker", "Fahrzeug " + kennzeichen + " steht auf Stellplatz "
                                        + std::to_string(stellplatz) + ", " + soll + ".",
                    zeitpunkt);

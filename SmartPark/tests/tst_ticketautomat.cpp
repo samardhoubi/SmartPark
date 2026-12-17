@@ -80,11 +80,15 @@ void TstTicketAutomat::ticketDrucken_ausdruck_enthaeltQrCodeUndKennzeichen()
 
 void TstTicketAutomat::ticketDrucken_ausdruck_enthaeltStellplatzEbeneUndRoute()
 {
-    const std::string ausdruck = automat_->ticketDrucken(testTicket("5"));
+    const Ticket& ticket = testTicket("5");
+
+    const std::string ausdruck = automat_->ticketDrucken(ticket);
 
     QVERIFY(ausdruck.find("Stellplatz: 5 (Ebene 0)") != std::string::npos);
-    QVERIFY(ausdruck.find("Route:      Einfahrt -> 6x rechts -> 1x unten -> Stellplatz 5")
-            != std::string::npos);
+
+    const std::string erwarteteRoute = "Route:      " + ticket.getRoute();
+
+    QVERIFY(ausdruck.find(erwarteteRoute) != std::string::npos);
 }
 
 QTEST_APPLESS_MAIN(TstTicketAutomat)

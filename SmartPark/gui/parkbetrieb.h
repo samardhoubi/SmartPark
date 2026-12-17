@@ -1,8 +1,7 @@
 #ifndef PARKBETRIEB_H
 #define PARKBETRIEB_H
-
+#include <QSoundEffect>
 #include "parkhaus.h"
-
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -80,6 +79,9 @@ private slots:
 
 private:
     Parkhaus parkhaus_;
+    QSoundEffect warnSound_;
+    QTimer warnSoundTimer_;
+    int warnSoundCount_ = 0;
     std::map<QString, Fahrzeug> fahrzeuge_;
     std::deque<QString> ausfahrt_warteschlange_;
     Zeitpunkt zeit_;
@@ -91,7 +93,6 @@ private:
     QTimer einfahrt_schleife_frei_;
     QTimer ausfahrt_auf_schleife_;
     QTimer ausfahrt_schleife_frei_;
-
     Fahrzeug& fahrzeug(const QString& kennzeichen);
     QString kennzeichenAn(FahrzeugOrt ort) const;
     bool fehler(const QString& text);

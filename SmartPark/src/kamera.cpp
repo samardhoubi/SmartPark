@@ -8,8 +8,8 @@
 
 Kamera::Kamera(const std::string& standort)
     : standort_(standort),
-      erfasstes_kennzeichen_(""),
-      status_(true)
+    erfasstes_kennzeichen_(""),
+    status_(true)
 {
 }
 
@@ -39,6 +39,7 @@ std::string Kamera::kennzeichenErkennen() const
     return erfasstes_kennzeichen_;
 }
 
+// Lesbar ist jedes Kennzeichen mit mindestens einem Buchstaben oder einer Ziffer.
 bool Kamera::kennzeichenLesbar(const std::string& kennzeichen)
 {
     return std::any_of(kennzeichen.begin(), kennzeichen.end(),

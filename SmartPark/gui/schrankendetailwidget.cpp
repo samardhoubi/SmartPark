@@ -56,12 +56,12 @@ double abstand(const QPointF& a, const QPointF& b)
 
 SchrankenDetailWidget::SchrankenDetailWidget()
     : QWidget(),
-      befehl_offen_(false),
-      schleife_belegt_(false),
-      gehaeuse_offen_(false),
-      winkel_(0.0),
-      phase_(0.0),
-      animation_timer_()
+    befehl_offen_(false),
+    schleife_belegt_(false),
+    gehaeuse_offen_(false),
+    winkel_(0.0),
+    phase_(0.0),
+    animation_timer_()
 {
     setMinimumSize(static_cast<int>(BREITE * 0.6), static_cast<int>(HOEHE * 0.6));
     connect(&animation_timer_, &QTimer::timeout, this, &SchrankenDetailWidget::animationsSchritt);

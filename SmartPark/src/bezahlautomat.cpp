@@ -14,9 +14,9 @@ const long long SEKUNDEN_PRO_STUNDE = 3600;
 
 Bezahlautomat::Bezahlautomat(ZahlungsVerwaltung& zahlungs_verwaltung, Schranke& ausfahrt_schranke)
     : standort_("Ausfahrt"),
-      status_(true),
-      zahlungs_verwaltung_(zahlungs_verwaltung),
-      schranke_(ausfahrt_schranke)
+    status_(true),
+    zahlungs_verwaltung_(zahlungs_verwaltung),
+    schranke_(ausfahrt_schranke)
 {
 }
 

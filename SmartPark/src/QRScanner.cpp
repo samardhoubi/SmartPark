@@ -6,9 +6,9 @@
 
 QRScanner::QRScanner(TicketVerwaltung& ticket_verwaltung)
     : status_(true),
-      ticket_verwaltung_(ticket_verwaltung),
-      led_farbe_(LEDFarbe::Aus),
-      gelesener_qr_code_("")
+    ticket_verwaltung_(ticket_verwaltung),
+    led_farbe_(LEDFarbe::Aus),
+    gelesener_qr_code_("")
 {
 }
 

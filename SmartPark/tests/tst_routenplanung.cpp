@@ -61,7 +61,7 @@ std::string TstRoutenPlanung::routeFuer(const std::string& stellplatz)
 void TstRoutenPlanung::routeBerechnen_TF1_ebene0UntereGrenze1()
 {
     QCOMPARE(routeFuer("1"),
-             std::string("Einfahrt -> 1x rechts -> 1x unten -> Stellplatz 1"));
+             std::string("Einfahrt -> 1x rechts -> 2x unten -> Stellplatz 1"));
 }
 
 void TstRoutenPlanung::routeBerechnen_TF6_ebene2ObereGrenze48()
@@ -106,9 +106,11 @@ void TstRoutenPlanung::getPfad_stellplatz1_vonEinfahrtZumStellplatz()
     QVERIFY(planung.routeBerechnen());
 
     const std::vector<RoutenPlanung::Feld>& pfad = planung.getPfad();
-    QCOMPARE(pfad.size(), std::size_t(3));
+
+    QCOMPARE(pfad.size(), std::size_t(4));
+
     QVERIFY(pfad.front() == (RoutenPlanung::Feld{0, 0, 0}));
-    QVERIFY(pfad.back() == (RoutenPlanung::Feld{0, 1, 1}));
+    QVERIFY(pfad.back() == (RoutenPlanung::Feld{0, 2, 1}));
 }
 
 // 9 Felder zur Rampe, 1 Ebenenwechsel, 8 + 1 Felder auf Ebene 1 = 19 Schritte

@@ -48,9 +48,9 @@ KalenderMonat KalenderMonat::aus(std::chrono::system_clock::time_point zeitpunkt
 
 Zahlung::Zahlung(double betrag, Zahlungsmethode zahlungsmethode, const Karte& karte)
     : betrag_(betrag),
-      zahlungsmethode_(zahlungsmethode),
-      karte_(karte),
-      status_(ZahlungsStatus::Offen)
+    zahlungsmethode_(zahlungsmethode),
+    karte_(karte),
+    status_(ZahlungsStatus::Offen)
 {
 }
 

@@ -13,6 +13,7 @@
 namespace {
 const QColor FARBE_FAHRWEG(225, 225, 225);
 const QColor FARBE_EINFAHRT(46, 204, 113);
+const QColor FARBE_AUSFAHRT(231, 76, 60);
 const QColor FARBE_RAMPE(230, 126, 34);
 const QColor FARBE_PLATZ(255, 255, 255);
 const QColor FARBE_RESERVIERT(214, 245, 224);
@@ -66,12 +67,12 @@ QWidget* legendenEintrag(const QString& stil, const QString& text)
 
 GrundrissWidget::GrundrissWidget(Parkhaus& parkhaus)
     : QWidget(),
-      parkhaus_(parkhaus),
-      pfad_{},
-      ebene_(0),
-      ausgewaehlt_(KEIN_STELLPLATZ),
-      blink_an_(false),
-      blink_timer_()
+    parkhaus_(parkhaus),
+    pfad_{},
+    ebene_(0),
+    ausgewaehlt_(KEIN_STELLPLATZ),
+    blink_an_(false),
+    blink_timer_()
 {
     setMinimumSize(grundrissGroesse());
     connect(&blink_timer_, &QTimer::timeout, this, &GrundrissWidget::blinken);
@@ -186,13 +187,31 @@ void GrundrissWidget::paintEvent(QPaintEvent*)
     }
 }
 
-void GrundrissWidget::feldZeichnen(QPainter& painter, const QRectF& rechteck, char zeichen) const
+void GrundrissWidget::feldZeichnen(
+    QPainter& painter,
+    const QRectF& rechteck,
+    char zeichen) const
 {
-    const QColor farbe = zeichen == 'E' ? FARBE_EINFAHRT : zeichen == 'R' ? FARBE_RAMPE : FARBE_FAHRWEG;
+    QColor farbe = FARBE_FAHRWEG;
+
+    if (zeichen == 'E')
+        farbe = FARBE_EINFAHRT;
+    else if (zeichen == 'R')
+        farbe = FARBE_RAMPE;
+    else if (zeichen == 'A')
+        farbe = FARBE_AUSFAHRT;
+
     painter.fillRect(rechteck, farbe);
-    if (zeichen == 'E' || zeichen == 'R') {
+
+    if (zeichen == 'E' || zeichen == 'R' || zeichen == 'A')
+    {
         painter.setPen(Qt::white);
-        painter.drawText(rechteck, Qt::AlignCenter, zeichen == 'E' ? "E" : "R");
+
+        QString text = "A";
+        if (zeichen == 'E') text = "E";
+        if (zeichen == 'R') text = "R";
+
+        painter.drawText(rechteck, Qt::AlignCenter, text);
     }
 }
 

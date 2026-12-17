@@ -4,8 +4,8 @@
 
 NaeherungSensor::NaeherungSensor(const std::string& standort)
     : Sensor("Naeherungssensor"),
-      standort_(standort),
-      fahrzeug_erkannt_(false)
+    standort_(standort),
+    fahrzeug_erkannt_(false)
 {
 }
 

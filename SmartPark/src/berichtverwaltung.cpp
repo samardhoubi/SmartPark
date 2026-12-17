@@ -7,7 +7,7 @@
 
 BerichtVerwaltung::BerichtVerwaltung()
     : berichte_{},
-      gespeicherte_berichte_(0)
+    gespeicherte_berichte_(0)
 {
 }
 

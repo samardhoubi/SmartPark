@@ -1,8 +1,9 @@
+
 #include "parkbetrieb.h"
 #include "RoutenPlanung.h"
 #include "zeitformat.h"
 
-
+#include <QUrl>
 #include <algorithm>
 #include <stdexcept>
 #include <string>
@@ -11,8 +12,8 @@ namespace {
 const char* const PARKHAUS_NAME = "SmartPark BHT";
 const char* const PARKHAUS_ADRESSE = "Luxemburger Strasse 10, 13353 Berlin";
 
-const int UHR_INTERVALL_MS = 1000;
-const int UHR_TEMPO_MINUTEN = 3;
+const int UHR_INTERVALL_MS = 60000;
+const int UHR_TEMPO_MINUTEN = 1;
 const int AUF_SCHLIESSSCHLEIFE_MS = 550;
 const int SCHLIESSSCHLEIFE_FREI_MS = 1550;
 const int PROZENT = 100;
@@ -22,7 +23,10 @@ const int MAX_BESTAND_JE_EBENE = 5;
 const int MIN_BESTAND_MINUTEN = 30;
 const int MAX_BESTAND_MINUTEN = 30 * 60;
 
-const std::vector<std::string> ORTSKENNUNGEN = {"B", "HH", "M", "K", "F", "S", "D", "L", "DD", "P", "HB", "H"};
+const std::vector<std::string> ORTSKENNUNGEN = {
+    "B", "HH", "M", "K", "F", "S", "D", "L", "DD", "P", "HB", "H"
+};
+
 const int MAX_KENNZEICHEN_ZAHL = 9999;
 const int E_KENNZEICHEN_PROZENT = 10;
 const int AUSLAND_PROZENT = 15;
@@ -40,28 +44,63 @@ QString euro(double betrag)
 
 Parkbetrieb::Parkbetrieb()
     : QObject(),
-      parkhaus_(PARKHAUS_NAME, PARKHAUS_ADRESSE),
-      fahrzeuge_{},
-      ausfahrt_warteschlange_{},
-      zeit_(std::chrono::system_clock::now()),
-      zufall_(std::random_device{}()),
-      letzter_ticket_text_(""),
-      ausfahrt_display_("Willkommen"),
-      uhr_timer_(),
-      einfahrt_auf_schleife_(),
-      einfahrt_schleife_frei_(),
-      ausfahrt_auf_schleife_(),
-      ausfahrt_schleife_frei_()
+    parkhaus_(PARKHAUS_NAME, PARKHAUS_ADRESSE),
+    fahrzeuge_{},
+    ausfahrt_warteschlange_{},
+    zeit_(std::chrono::system_clock::now()),
+    zufall_(std::random_device{}()),
+    letzter_ticket_text_(""),
+    ausfahrt_display_("Willkommen"),
+    warnSound_(),
+    warnSoundTimer_(),
+    warnSoundCount_(0),
+    uhr_timer_(),
+    einfahrt_auf_schleife_(),
+    einfahrt_schleife_frei_(),
+    ausfahrt_auf_schleife_(),
+    ausfahrt_schleife_frei_()
 {
-    for (QTimer* timer : {&einfahrt_auf_schleife_, &einfahrt_schleife_frei_, &ausfahrt_auf_schleife_,
-                          &ausfahrt_schleife_frei_}) {
+    warnSound_.setSource(QUrl("qrc:/sounds/warning.wav"));
+    warnSound_.setVolume(0.8);
+
+    // Play the warning sound three times
+    warnSoundTimer_.setInterval(700);
+
+    connect(&warnSoundTimer_, &QTimer::timeout, this, [this]() {
+        if (warnSoundCount_ < 3) {
+            warnSound_.play();
+            ++warnSoundCount_;
+        }
+
+        if (warnSoundCount_ >= 3) {
+            warnSoundTimer_.stop();
+        }
+    });
+
+    for (QTimer* timer : {
+             &einfahrt_auf_schleife_,
+             &einfahrt_schleife_frei_,
+             &ausfahrt_auf_schleife_,
+             &ausfahrt_schleife_frei_
+         }) {
         timer->setSingleShot(true);
     }
-    connect(&uhr_timer_, &QTimer::timeout, this, &Parkbetrieb::uhrWeiterstellen);
-    connect(&einfahrt_auf_schleife_, &QTimer::timeout, this, &Parkbetrieb::einfahrtAufSchliessschleife);
-    connect(&einfahrt_schleife_frei_, &QTimer::timeout, this, &Parkbetrieb::einfahrtSchliessen);
-    connect(&ausfahrt_auf_schleife_, &QTimer::timeout, this, &Parkbetrieb::ausfahrtAufSchliessschleife);
-    connect(&ausfahrt_schleife_frei_, &QTimer::timeout, this, &Parkbetrieb::ausfahrtSchliessen);
+
+    connect(&uhr_timer_, &QTimer::timeout,
+            this, &Parkbetrieb::uhrWeiterstellen);
+
+    connect(&einfahrt_auf_schleife_, &QTimer::timeout,
+            this, &Parkbetrieb::einfahrtAufSchliessschleife);
+
+    connect(&einfahrt_schleife_frei_, &QTimer::timeout,
+            this, &Parkbetrieb::einfahrtSchliessen);
+
+    connect(&ausfahrt_auf_schleife_, &QTimer::timeout,
+            this, &Parkbetrieb::ausfahrtAufSchliessschleife);
+
+    connect(&ausfahrt_schleife_frei_, &QTimer::timeout,
+            this, &Parkbetrieb::ausfahrtSchliessen);
+
     uhr_timer_.start(UHR_INTERVALL_MS);
 }
 
@@ -77,12 +116,14 @@ QString Parkbetrieb::getAusfahrtKennzeichen() const
 
 bool Parkbetrieb::istEinfahrtFrei() const
 {
-    return kennzeichenAn(FahrzeugOrt::AnEinfahrt).isEmpty() && !parkhaus_.getEinfahrtSchranke().istOffen();
+    return kennzeichenAn(FahrzeugOrt::AnEinfahrt).isEmpty()
+    && !parkhaus_.getEinfahrtSchranke().istOffen();
 }
 
 bool Parkbetrieb::istAusfahrtFrei() const
 {
-    return kennzeichenAn(FahrzeugOrt::AnAusfahrt).isEmpty() && !parkhaus_.getAusfahrtSchranke().istOffen();
+    return kennzeichenAn(FahrzeugOrt::AnAusfahrt).isEmpty()
+    && !parkhaus_.getAusfahrtSchranke().istOffen();
 }
 
 QString Parkbetrieb::kennzeichenAn(FahrzeugOrt ort) const
@@ -205,24 +246,34 @@ bool Parkbetrieb::einfahrtAbbrechen()
 
 bool Parkbetrieb::einparken(const QString& kennzeichen, int stellplatz)
 {
-    if (fahrzeuge_.count(kennzeichen) == 0 || fahrzeug(kennzeichen).ort != FahrzeugOrt::Unterwegs) {
+    if (fahrzeuge_.count(kennzeichen) == 0 ||
+        fahrzeug(kennzeichen).ort != FahrzeugOrt::Unterwegs) {
         return fehler(kennzeichen + " faehrt gerade nicht im Parkhaus.");
     }
-    if (stellplatz < 1 || stellplatz > parkhaus_.getAnzahlStellplaetze()) {
+
+    if (stellplatz < 1 ||
+        stellplatz > parkhaus_.getAnzahlStellplaetze()) {
         return fehler(QString("Stellplatz %1 existiert nicht.").arg(stellplatz));
     }
+
     PraesenzSensor& sensor = parkhaus_.getPraesenzSensor(stellplatz);
+
     if (sensor.belegungErkennen()) {
-        return fehler(QString("Auf Stellplatz %1 steht bereits ein Fahrzeug.").arg(stellplatz));
+        return fehler(QString("Auf Stellplatz %1 steht bereits ein Fahrzeug.")
+                          .arg(stellplatz));
     }
 
     sensor.setIsPresent(true);
+
     Kamera& kamera = parkhaus_.getStellplatzKamera(stellplatz);
     kamera.fahrzeugErfassen(kennzeichen.toStdString());
+
     ParkErgebnis ergebnis = ParkErgebnis::Korrekt;
+
     try {
         ergebnis = parkhaus_.getVerwaltung().fahrzeugGeparkt(stellplatz, zeit_);
-    } catch (const std::exception& ausnahme) {
+    }
+    catch (const std::exception& ausnahme) {
         sensor.setIsPresent(false);
         kamera.fahrzeugEntfernt();
         return fehler(text(ausnahme.what()));
@@ -231,12 +282,35 @@ bool Parkbetrieb::einparken(const QString& kennzeichen, int stellplatz)
     Fahrzeug& wagen = fahrzeug(kennzeichen);
     wagen.ort = FahrzeugOrt::Geparkt;
     wagen.stellplatz = stellplatz;
+
     if (ergebnis == ParkErgebnis::Korrekt) {
-        emit meldung(QString("%1 steht korrekt auf Stellplatz %2.").arg(kennzeichen).arg(stellplatz), false);
-    } else {
-        emit meldung(QString("ALARM: %1 steht auf Stellplatz %2, reserviert ist Stellplatz %3!")
-                         .arg(kennzeichen).arg(stellplatz).arg(wagen.ziel_stellplatz), true);
+        emit meldung(
+            QString("%1 steht korrekt auf Stellplatz %2.")
+                .arg(kennzeichen).arg(stellplatz),
+            false
+            );
     }
+    else {
+        // Stop any previous warning sequence
+        warnSoundTimer_.stop();
+
+        // Start a new sequence of three beeps
+        warnSoundCount_ = 0;
+
+        warnSound_.play();
+        ++warnSoundCount_;
+
+        warnSoundTimer_.start();
+
+        emit meldung(
+            QString("ALARM: %1 steht auf Stellplatz %2, reserviert ist Stellplatz %3!")
+                .arg(kennzeichen)
+                .arg(stellplatz)
+                .arg(wagen.ziel_stellplatz),
+            true
+            );
+    }
+
     emit zustandGeaendert();
     return true;
 }
@@ -251,11 +325,13 @@ bool Parkbetrieb::ausparken(const QString& kennzeichen)
     const int stellplatz = wagen.stellplatz;
     parkhaus_.getPraesenzSensor(stellplatz).setIsPresent(false);
     parkhaus_.getStellplatzKamera(stellplatz).fahrzeugEntfernt();
+
     try {
         parkhaus_.getVerwaltung().fahrzeugAusgeparkt(stellplatz);
     } catch (const std::exception& ausnahme) {
         return fehler(text(ausnahme.what()));
     }
+
     wagen.ort = FahrzeugOrt::Unterwegs;
     wagen.stellplatz = KEIN_STELLPLATZ;
     emit meldung(QString("%1 verlaesst Stellplatz %2.").arg(kennzeichen).arg(stellplatz), false);
@@ -278,9 +354,11 @@ bool Parkbetrieb::zurAusfahrtFahren(const QString& kennzeichen)
     fahrzeug(kennzeichen).ort = FahrzeugOrt::WartetAufAusfahrt;
     ausfahrt_warteschlange_.push_back(kennzeichen);
     emit meldung(kennzeichen + " faehrt zur Ausfahrt.", false);
+
     if (istAusfahrtFrei()) {
         anAusfahrtVorfahren();
     }
+
     emit zustandGeaendert();
     return true;
 }
@@ -313,6 +391,7 @@ bool Parkbetrieb::ticketScannen()
         const Ticket& ticket = verwaltung.getTicketVerwaltung().ticketZuQrCode(fahrzeug(kennzeichen).qr_code.toStdString());
         const double betrag = verwaltung.ausfahrtTicketPruefen(ticket, zeit_);
         const auto minuten = std::chrono::duration_cast<std::chrono::minutes>(zeit_ - ticket.getErstellungsZeit()).count();
+
         ausfahrt_display_ = QString("Einfahrt: %1\nParkdauer: %2 h %3 min\nZu zahlen: %4")
                                 .arg(text(zeitText(ticket.getErstellungsZeit())))
                                 .arg(minuten / 60).arg(minuten % 60).arg(euro(betrag));
@@ -320,6 +399,7 @@ bool Parkbetrieb::ticketScannen()
         ausfahrt_display_ = text(ausnahme.what());
         return fehler(ausfahrt_display_);
     }
+
     emit zustandGeaendert();
     return true;
 }
@@ -335,6 +415,7 @@ bool Parkbetrieb::bezahlen(Zahlungsmethode methode, const Karte& karte)
     const ZahlungsErgebnis ergebnis = verwaltung.ausfahrtBezahlen(methode, karte);
     ausfahrt_display_ = euro(betrag) + "\n"
                         + text(parkhaus_.getBezahlautomat().zahlungsbestaetigungSchicken(ergebnis));
+
     emit meldung(getAusfahrtKennzeichen() + ": " + text(Zahlung::ergebnisText(ergebnis)),
                  ergebnis != ZahlungsErgebnis::Erfolgreich);
     emit zustandGeaendert();
@@ -386,6 +467,7 @@ void Parkbetrieb::bestandEinlesen()
             break;
         }
     }
+
     letzter_ticket_text_.clear();
     emit zustandGeaendert();
 }
@@ -394,15 +476,18 @@ std::vector<int> Parkbetrieb::bestandsStellplaetze()
 {
     const int je_ebene = RoutenPlanung::getAnzahlStellplaetze() / RoutenPlanung::getAnzahlEbenen();
     std::vector<int> ausgewaehlt;
+
     for (int ebene = 0; ebene < RoutenPlanung::getAnzahlEbenen(); ++ebene) {
         std::vector<int> plaetze;
         for (int platz = 1; platz <= je_ebene; ++platz) {
             plaetze.push_back(ebene * je_ebene + platz);
         }
+
         std::shuffle(plaetze.begin(), plaetze.end(), zufall_);
         const int anzahl = zufallsZahl(MIN_BESTAND_JE_EBENE, MAX_BESTAND_JE_EBENE);
         ausgewaehlt.insert(ausgewaehlt.end(), plaetze.begin(), plaetze.begin() + anzahl);
     }
+
     return ausgewaehlt;
 }
 
@@ -411,6 +496,7 @@ bool Parkbetrieb::fahrzeugEinfahrenLassen(const QString& kennzeichen, Zeitpunkt 
     if (!fahrzeugKommtAnEinfahrt(kennzeichen)) {
         return false;
     }
+
     try {
         const Ticket& ticket = parkhaus_.getVerwaltung().einfahrtAnfordern(einfahrt, stellplatz);
         Fahrzeug& wagen = fahrzeug(kennzeichen);
@@ -420,9 +506,11 @@ bool Parkbetrieb::fahrzeugEinfahrenLassen(const QString& kennzeichen, Zeitpunkt 
         einfahrtAbbrechen();
         return fehler(text(ausnahme.what()));
     }
+
     if (!einfahrtDurchfahren()) {
         return false;
     }
+
     einfahrtSchliessen();
     return einparken(kennzeichen, fahrzeug(kennzeichen).ziel_stellplatz);
 }
@@ -442,9 +530,11 @@ QString Parkbetrieb::zufaelligesKennzeichen()
 {
     QString kennzeichen;
     do {
-        kennzeichen = zufallsZahl(1, PROZENT) <= AUSLAND_PROZENT ? auslaendischesKennzeichen()
-                                                                 : deutschesKennzeichen();
+        kennzeichen = zufallsZahl(1, PROZENT) <= AUSLAND_PROZENT
+                          ? auslaendischesKennzeichen()
+                          : deutschesKennzeichen();
     } while (fahrzeuge_.count(kennzeichen) > 0);
+
     return kennzeichen;
 }
 
@@ -459,12 +549,18 @@ QString Parkbetrieb::zufallsBuchstaben(int anzahl)
 
 QString Parkbetrieb::deutschesKennzeichen()
 {
-    const std::string& ort = ORTSKENNUNGEN[static_cast<std::size_t>(zufallsZahl(0, static_cast<int>(ORTSKENNUNGEN.size()) - 1))];
-    QString kennzeichen = QString("%1-%2 %3").arg(text(ort), zufallsBuchstaben(zufallsZahl(1, 2)))
+    const std::string& ort = ORTSKENNUNGEN[
+        static_cast<std::size_t>(zufallsZahl(0, static_cast<int>(ORTSKENNUNGEN.size()) - 1))
+    ];
+
+    QString kennzeichen = QString("%1-%2 %3")
+                              .arg(text(ort), zufallsBuchstaben(zufallsZahl(1, 2)))
                               .arg(zufallsZahl(1, MAX_KENNZEICHEN_ZAHL));
+
     if (zufallsZahl(1, PROZENT) <= E_KENNZEICHEN_PROZENT) {
         kennzeichen += "E";
     }
+
     return kennzeichen;
 }
 

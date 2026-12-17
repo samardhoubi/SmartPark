@@ -4,7 +4,7 @@
 
 Schranke::Schranke(SchrankenTyp typ)
     : typ_(typ),
-      offen_(false)
+    offen_(false)
 {
 }
 

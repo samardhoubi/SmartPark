@@ -15,8 +15,8 @@ const int QR_NUMMER_STELLEN = 6;
 
 TicketVerwaltung::TicketVerwaltung()
     : ziel_punkt_(""),
-      tickets_{},
-      naechste_ticket_nummer_(1)
+    tickets_{},
+    naechste_ticket_nummer_(1)
 {
 }
 

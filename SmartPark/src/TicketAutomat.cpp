@@ -8,9 +8,9 @@
 
 TicketAutomat::TicketAutomat(Schranke& einfahrt_schranke)
     : standort_("Einfahrt"),
-      status_(true),
-      einfahrt_schranke_(einfahrt_schranke),
-      ausgegebene_qr_codes_{}
+    status_(true),
+    einfahrt_schranke_(einfahrt_schranke),
+    ausgegebene_qr_codes_{}
 {
 }
 
@@ -35,9 +35,9 @@ std::string TicketAutomat::ticketDrucken(const Ticket& ticket) const
 
     return "----- PARKTICKET -----\n"
            "QR-Code:    " + ticket.getQrCode() + "\n"
-           "Kennzeichen: " + ticket.getKennzeichen() + "\n"
-           "Einfahrt:   " + zeitText(ticket.getErstellungsZeit()) + "\n"
-           "Stellplatz: " + ticket.getZugewiesenerStellplatz() + ebenen_text + "\n"
-           "Route:      " + ticket.getRoute() + "\n"
-           "----------------------";
+                                  "Kennzeichen: " + ticket.getKennzeichen() + "\n"
+                                       "Einfahrt:   " + zeitText(ticket.getErstellungsZeit()) + "\n"
+                                                     "Stellplatz: " + ticket.getZugewiesenerStellplatz() + ebenen_text + "\n"
+                                                                "Route:      " + ticket.getRoute() + "\n"
+                                 "----------------------";
 }

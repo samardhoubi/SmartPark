@@ -1,5 +1,6 @@
 #ifndef LEITSTANDFENSTER_H
 #define LEITSTANDFENSTER_H
+#include <QHash>
 
 #include "parkbetrieb.h"
 
@@ -40,6 +41,8 @@ private slots:
 private:
     Parkbetrieb betrieb_;
     std::unique_ptr<ZufahrtFenster> zufahrt_fenster_;
+
+    QHash<QString, int> ausfahrt_start_plaetze_;
 
     GrundrissWidget* grundriss_;
     QButtonGroup* ebenen_auswahl_;

@@ -28,6 +28,7 @@ public:
     explicit RoutenPlanung(const Ticket& ticket);
 
     bool routeBerechnen();
+    bool routeZurAusfahrtBerechnen(int stellplatz);
     std::string routeAnzeigen() const;
 
     const std::vector<Feld>& getPfad() const { return pfad_; }

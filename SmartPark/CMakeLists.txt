@@ -1,17 +1,16 @@
+
 cmake_minimum_required(VERSION 3.16)
 
 project(SmartPark LANGUAGES CXX)
-
-
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.3 REQUIRED COMPONENTS Core Widgets Test)
-
+find_package(Qt6 REQUIRED COMPONENTS Widgets Multimedia Test)
 
 add_library(SmartParkCore STATIC
     include/ledfarbe.h
@@ -36,15 +35,18 @@ add_library(SmartParkCore STATIC
     include/zahlungsverwaltung.h   src/zahlungsverwaltung.cpp
     include/bezahlautomat.h        src/bezahlautomat.cpp
 )
-target_include_directories(SmartParkCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(SmartParkCore PUBLIC Qt6::Core)
 
+target_include_directories(SmartParkCore PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_link_libraries(SmartParkCore PUBLIC Qt6::Core)
 
 add_executable(SmartPark
     src/main.cpp
 )
-target_link_libraries(SmartPark PRIVATE SmartParkCore)
 
+target_link_libraries(SmartPark PRIVATE SmartParkCore)
 
 add_executable(SmartParkGui
     gui/gui_main.cpp
@@ -55,10 +57,16 @@ add_executable(SmartParkGui
     gui/zufahrtfenster.h    gui/zufahrtfenster.cpp
     gui/schrankendetailwidget.h   gui/schrankendetailwidget.cpp
     gui/schrankendetailfenster.h  gui/schrankendetailfenster.cpp
+    resources.qrc
 )
-target_link_libraries(SmartParkGui PRIVATE SmartParkCore Qt6::Widgets)
-set_target_properties(SmartParkGui PROPERTIES WIN32_EXECUTABLE ON)
 
+target_link_libraries(SmartParkGui PRIVATE
+    SmartParkCore
+    Qt6::Widgets
+    Qt6::Multimedia
+)
+
+set_target_properties(SmartParkGui PROPERTIES WIN32_EXECUTABLE ON)
 
 enable_testing()
 
@@ -80,4 +88,3 @@ smartpark_test(tst_zahlung)
 smartpark_test(tst_bezahlautomat)
 smartpark_test(tst_berichtverwaltung)
 smartpark_test(tst_parkhausverwaltung)
-

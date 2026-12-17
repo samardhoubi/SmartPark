@@ -61,7 +61,7 @@ void TstTicketVerwaltung::ticketErstellen_mitZielPunkt_ticketVollstaendig()
     QCOMPARE(ticket.getKennzeichen(), std::string("B-AB 1234"));
     QCOMPARE(ticket.getZugewiesenerStellplatz(), std::string("3"));
     QCOMPARE(ticket.getStatus(), TicketStatus::Gueltig);
-    QCOMPARE(ticket.getRoute(), std::string("Einfahrt -> 3x rechts -> 1x unten -> Stellplatz 3"));
+    QCOMPARE(ticket.getRoute(), std::string("Einfahrt -> 3x rechts -> 2x unten -> Stellplatz 3"));
 }
 
 void TstTicketVerwaltung::ticketErstellen_zweiTickets_eindeutigeQrCodes()
@@ -122,8 +122,8 @@ void TstTicketVerwaltung::ticketSpeichern_zweiTickets_zweiZeilenInDatei()
         zeilen.push_back(zeile);
     }
     QCOMPARE(zeilen.size(), std::size_t(2));
-    QCOMPARE(zeilen[0], std::string("SP-000001;B-AB 1;gueltig;1;Einfahrt -> 1x rechts -> 1x unten -> Stellplatz 1"));
-    QCOMPARE(zeilen[1], std::string("SP-000002;HH-X 7;gueltig;5;Einfahrt -> 6x rechts -> 1x unten -> Stellplatz 5"));
+    QCOMPARE(zeilen[0], std::string("SP-000001;B-AB 1;gueltig;1;Einfahrt -> 1x rechts -> 2x unten -> Stellplatz 1"));
+    QCOMPARE(zeilen[1], std::string("SP-000002;HH-X 7;gueltig;5;Einfahrt -> 6x rechts -> 2x unten -> Stellplatz 5"));
 }
 
 QTEST_APPLESS_MAIN(TstTicketVerwaltung)

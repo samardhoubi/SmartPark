@@ -15,22 +15,22 @@ std::string bereichVonStellplatz(int stellplatz, int plaetze_pro_ebene)
 
 Parkhaus::Parkhaus(const std::string& name, const std::string& adresse)
     : name_(name),
-      ebenen_anzahl_(RoutenPlanung::getAnzahlEbenen()),
-      adresse_(adresse),
-      verwaltung_(*this, RoutenPlanung::getAnzahlStellplaetze()),
-      einfahrt_schranke_(SchrankenTyp::Einfahrt),
-      ausfahrt_schranke_(SchrankenTyp::Ausfahrt),
-      einfahrt_sensor_("Einfahrt"),
-      ausfahrt_sensor_("Ausfahrt"),
-      einfahrt_schliess_sensor_("Einfahrt hinter der Schranke"),
-      ausfahrt_schliess_sensor_("Ausfahrt hinter der Schranke"),
-      einfahrt_kamera_("Einfahrt"),
-      ausfahrt_kamera_("Ausfahrt"),
-      praesenz_sensoren_{},
-      stellplatz_kameras_{},
-      ticket_automat_(einfahrt_schranke_),
-      qr_scanner_(verwaltung_.getTicketVerwaltung()),
-      bezahlautomat_(verwaltung_.getZahlungsVerwaltung(), ausfahrt_schranke_)
+    ebenen_anzahl_(RoutenPlanung::getAnzahlEbenen()),
+    adresse_(adresse),
+    verwaltung_(*this, RoutenPlanung::getAnzahlStellplaetze()),
+    einfahrt_schranke_(SchrankenTyp::Einfahrt),
+    ausfahrt_schranke_(SchrankenTyp::Ausfahrt),
+    einfahrt_sensor_("Einfahrt"),
+    ausfahrt_sensor_("Ausfahrt"),
+    einfahrt_schliess_sensor_("Einfahrt hinter der Schranke"),
+    ausfahrt_schliess_sensor_("Ausfahrt hinter der Schranke"),
+    einfahrt_kamera_("Einfahrt"),
+    ausfahrt_kamera_("Ausfahrt"),
+    praesenz_sensoren_{},
+    stellplatz_kameras_{},
+    ticket_automat_(einfahrt_schranke_),
+    qr_scanner_(verwaltung_.getTicketVerwaltung()),
+    bezahlautomat_(verwaltung_.getZahlungsVerwaltung(), ausfahrt_schranke_)
 {
     const int anzahl = RoutenPlanung::getAnzahlStellplaetze();
     const int plaetze_pro_ebene = anzahl / ebenen_anzahl_;

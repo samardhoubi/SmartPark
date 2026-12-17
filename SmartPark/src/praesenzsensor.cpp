@@ -4,12 +4,12 @@
 
 PraesenzSensor::PraesenzSensor(int id, int ebene, const std::string& bereich)
     : Sensor("Praesenzsensor"),
-      id_(id),
-      is_present_(false),
-      ebene_(ebene),
-      bereich_(bereich),
-      led_farbe_(LEDFarbe::Aus),
-      alarm_aktiv_(false)
+    id_(id),
+    is_present_(false),
+    ebene_(ebene),
+    bereich_(bereich),
+    led_farbe_(LEDFarbe::Aus),
+    alarm_aktiv_(false)
 {
 }
 

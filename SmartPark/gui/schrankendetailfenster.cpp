@@ -15,10 +15,10 @@ const int FENSTER_HOEHE = 660;
 
 SchrankenDetailFenster::SchrankenDetailFenster(Parkbetrieb& betrieb)
     : QWidget(),
-      betrieb_(betrieb),
-      detail_(new SchrankenDetailWidget()),
-      schranken_auswahl_(new QComboBox()),
-      gehaeuse_button_(new QPushButton("Gehaeuse oeffnen"))
+    betrieb_(betrieb),
+    detail_(new SchrankenDetailWidget()),
+    schranken_auswahl_(new QComboBox()),
+    gehaeuse_button_(new QPushButton("Gehaeuse oeffnen"))
 {
     gehaeuse_button_->setCheckable(true);
     schranken_auswahl_->addItem("Einfahrtschranke");

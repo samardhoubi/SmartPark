@@ -1,0 +1,6 @@
+
+<RCC>
+    <qresource prefix="/">
+        <file>sounds/warning.wav</file>
+    </qresource>
+</RCC>
